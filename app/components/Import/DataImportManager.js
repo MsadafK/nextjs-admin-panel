@@ -176,7 +176,7 @@ export default function DataImportManager({ mode = 'data' }) {
 
   const createRecord = async (value) => {
     if (datasetId === 'products') {
-      const categories = await productService.getCategories().catch(() => []);
+      const categories = await productService.getCategories();
       const category = categories.find((item) => item.name?.toLowerCase() === value.category.toLowerCase());
       return productService.createProduct({ ...value, category_id: category?.id || null });
     }
