@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Shield, X } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useLanguage } from '@/app/contexts/LanguageContext';
 import { useAuth } from '@/app/contexts/AuthContext';
+import { useToast } from '@/app/contexts/ToastContext';
 import { menuItems } from './MenuItems';
 import { notificationService } from '@/services/notificationService';
 import { supabase } from '@/lib/supabase';
@@ -41,17 +42,28 @@ export default function Sidebar({
   const router = useRouter();
   const { t } = useLanguage() || {};
   const { currentUser } = useAuth();
+  const { pushToast } = useToast();
   const profileName = currentUser?.name || 'John Doe';
   const profileEmail = currentUser?.email || 'john@nexstore.com';
   const profileInitials = currentUser?.initials || 'JD';
   const [unreadCount, setUnreadCount] = useState(0);
+  const unreadFailureNotified = useRef(false);
   const [expanded, setExpanded] = useState({});
 
   const translate = useCallback((value) => (t ? t(value) : value.replace(/_/g, ' ')), [t]);
   const refreshCounts = useCallback(async () => {
-    try { setUnreadCount(await notificationService.getUnreadCount()); }
-    catch (error) { setUnreadCount(0); console.error('Could not load unread message count:', error); }
-  }, []);
+    try {
+      setUnreadCount(await notificationService.getUnreadCount());
+      unreadFailureNotified.current = false;
+    } catch (error) {
+      setUnreadCount(0);
+      console.error('Could not load unread message count:', error);
+      if (!unreadFailureNotified.current) {
+        unreadFailureNotified.current = true;
+        pushToast({ title: 'Unread count unavailable', subtitle: error.message || 'Retry from the notifications panel.' });
+      }
+    }
+  }, [pushToast]);
 
   useEffect(() => {
     const handleUpdated = () => { refreshCounts(); };

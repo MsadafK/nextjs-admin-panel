@@ -8,6 +8,17 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/app/contexts/ToastContext';
 
 const AuthContext = createContext(null);
+const DEMO_SESSION_KEY = 'adminpro_demo_account';
+
+function getSavedDemoAccount() {
+  if (!isDemoModeEnabled || typeof window === 'undefined') return null;
+  try {
+    const savedEmail = window.sessionStorage.getItem(DEMO_SESSION_KEY);
+    return DEMO_ACCOUNTS.find((account) => account.email.toLowerCase() === savedEmail?.toLowerCase()) || null;
+  } catch {
+    return null;
+  }
+}
 
 export function AuthProvider({ children }) {
   const router = useRouter();
@@ -42,12 +53,17 @@ export function AuthProvider({ children }) {
       } catch (error) {
         // Fail closed when the persisted session or its workspace profile cannot be verified.
         console.error('Could not verify the saved Supabase session:', error.message);
-        if (active && version === hydrationVersion) setCurrentUser(null);
+        if (active && version === hydrationVersion) {
+          setCurrentUser(null);
+          pushToast({ title: 'Could not verify your workspace profile', subtitle: 'Please sign in again or contact your workspace administrator.' });
+        }
       }
     };
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session?.user) {
+        // The role-switch demo is a tab-scoped showcase session, not a Supabase Auth session.
+        if (getSavedDemoAccount()) return;
         hydrationVersion += 1;
         setCurrentUser(null);
         setAuthReady(true);
@@ -59,12 +75,21 @@ export function AuthProvider({ children }) {
 
     const initialize = async () => {
       try {
+        const savedDemoAccount = getSavedDemoAccount();
+        if (savedDemoAccount) {
+          const demoUser = await authService.getDemoAccount(savedDemoAccount);
+          if (demoUser.status.toLowerCase() === 'suspended') throw new Error('The saved demo account is suspended.');
+          if (active) persistUser(demoUser);
+          return;
+        }
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
         await hydrateFromSession(data?.session?.user);
       } catch (error) {
-        console.error('Could not load the Supabase session:', error.message);
+        console.error('Could not load the workspace session:', error.message);
+        try { window.sessionStorage.removeItem(DEMO_SESSION_KEY); } catch { /* session storage is optional */ }
         setCurrentUser(null);
+        pushToast({ title: 'Could not restore your workspace session', subtitle: 'Please sign in again.' });
       } finally {
         try { localStorage.removeItem('adminpro_auth_user'); } catch { /* legacy profile cache is optional */ }
         try { localStorage.removeItem('adminpro_signed_out'); } catch { /* legacy sign-out marker is optional */ }
@@ -76,7 +101,7 @@ export function AuthProvider({ children }) {
       active = false;
       authListener.subscription.unsubscribe();
     };
-  }, []);
+  }, [persistUser, pushToast]);
 
   const establishSession = useCallback(async (user, auditAction = 'User Login') => {
     const normalizedUser = persistUser(user);
@@ -90,6 +115,7 @@ export function AuthProvider({ children }) {
 
   const signInWithEmail = useCallback(async (email, password) => {
     const user = await authService.signInWithEmail(email, password);
+    try { window.sessionStorage.removeItem(DEMO_SESSION_KEY); } catch { /* session storage is optional */ }
     await establishSession(user, 'User Login');
     return user;
   }, [establishSession]);
@@ -98,6 +124,7 @@ export function AuthProvider({ children }) {
     if (!isDemoModeEnabled) throw new Error('Demo access is disabled for this deployment.');
     const user = await authService.getDemoAccount(account);
     if (user.status.toLowerCase() === 'suspended') throw new Error('This account is suspended. Contact a workspace administrator.');
+    try { window.sessionStorage.setItem(DEMO_SESSION_KEY, user.email); } catch { /* demo can still run for this page session */ }
     await establishSession(user, 'User Login');
     router.replace('/');
     return user;
@@ -124,6 +151,7 @@ export function AuthProvider({ children }) {
   const updateCurrentUser = useCallback((user) => persistUser(user), [persistUser]);
 
   const signOut = useCallback(async () => {
+    try { window.sessionStorage.removeItem(DEMO_SESSION_KEY); } catch { /* session storage is optional */ }
     setCurrentUser(null);
     window.dispatchEvent(new CustomEvent('adminpro:auth-updated', { detail: null }));
     router.replace('/login');
@@ -153,6 +181,7 @@ export function AuthProvider({ children }) {
   const resumeDemo = useCallback(async () => {
     if (!isDemoModeEnabled) throw new Error('Demo access is disabled for this deployment.');
     const user = await authService.getDemoAccount(DEMO_ACCOUNTS[0]);
+    try { window.sessionStorage.setItem(DEMO_SESSION_KEY, user.email); } catch { /* demo can still run for this page session */ }
     await establishSession(user, 'User Login');
     router.replace('/');
   }, [establishSession, router]);
@@ -161,6 +190,7 @@ export function AuthProvider({ children }) {
     if (!isDemoModeEnabled) throw new Error('Demo access is disabled for this deployment.');
     const user = await authService.getDemoAccount(account);
     if (user.status.toLowerCase() === 'suspended') throw new Error('This account is suspended. Contact a workspace administrator.');
+    try { window.sessionStorage.setItem(DEMO_SESSION_KEY, user.email); } catch { /* demo can still run for this page session */ }
     const activeUser = await establishSession(user, 'Demo Role Switched');
     pushToast({ title: `Switched active role to ${String(activeUser.role || 'user').toUpperCase()}`, subtitle: activeUser.name });
     return activeUser;
