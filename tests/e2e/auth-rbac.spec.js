@@ -1,0 +1,185 @@
+import { expect, test } from '@playwright/test';
+import { mockWorkspaceApi, signInAsDemo, switchDemoRole } from './helpers/mockSupabase';
+
+const authUser = ({ id = '00000000-0000-4000-8000-000000000099', email, name }) => ({
+  id,
+  aud: 'authenticated',
+  role: 'authenticated',
+  email,
+  email_confirmed_at: '2026-01-15T10:00:00.000Z',
+  app_metadata: { provider: 'email', providers: ['email'] },
+  user_metadata: { full_name: name, role: 'user', department: 'Engineering' },
+  created_at: '2026-01-15T10:00:00.000Z',
+});
+
+const authSession = (user) => ({
+  access_token: 'isolated-e2e-access-token',
+  token_type: 'bearer',
+  expires_in: 3600,
+  expires_at: Math.floor(Date.now() / 1000) + 3600,
+  refresh_token: 'isolated-e2e-refresh-token',
+  user,
+});
+
+test('email login shows a clear error for invalid credentials', async ({ page }) => {
+  await page.route('**/auth/v1/token**', (route) => route.fulfill({
+    status: 400,
+    contentType: 'application/json',
+    body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' }),
+  }));
+
+  await page.goto('/login');
+  await page.getByLabel('Email Address').fill('unknown@example.test');
+  await page.locator('input[autocomplete="current-password"]').fill('wrong-password');
+  await page.getByRole('button', { name: 'Sign In to Workspace' }).click();
+
+  await expect(page.getByText('Invalid login credentials', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('email login accepts a matching Auth identity and workspace profile', async ({ page }) => {
+  const user = authUser({ email: 'e2e.member@example.test', name: 'E2E Member' });
+  const session = authSession(user);
+  const api = await mockWorkspaceApi(page, {
+    users: [{ id: user.id, full_name: 'E2E Member', email: user.email, role: 'user', department: 'Engineering', status: 'active', is_deleted: false }],
+  });
+  await page.route('**/auth/v1/token**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...session, user }) }));
+
+  await page.goto('/login');
+  await page.getByLabel('Email Address').fill(user.email);
+  await page.locator('input[autocomplete="current-password"]').fill('ValidPassword123');
+  await page.getByRole('button', { name: 'Sign In to Workspace' }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('group', { name: 'Sidebar signed-in user' })).toContainText('E2E Member');
+  expect(api.writes.some((write) => write.table === 'audit_logs' && write.method === 'POST')).toBeTruthy();
+});
+
+test('signup creates a user through the isolated API and reports duplicate email errors', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  const email = 'new.member@example.test';
+  const id = '00000000-0000-4000-8000-000000000099';
+  const user = authUser({ id, email, name: 'New Member' });
+  const session = authSession(user);
+  let signupRequests = 0;
+  await page.route('**/auth/v1/signup**', async (route) => {
+    signupRequests += 1;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...session, user }) });
+  });
+
+  await page.goto('/signup');
+  await page.getByLabel('Full Name').fill('New Member');
+  await page.getByLabel('Work Email').fill(email);
+  await page.getByLabel('Password').fill('ValidPassword123');
+  await page.getByRole('button', { name: 'Create Workspace Account' }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('group', { name: 'Sidebar signed-in user' })).toContainText('New Member');
+  expect(signupRequests).toBe(1);
+  expect(api.users.some((row) => row.email === email && row.role === 'user')).toBeTruthy();
+
+  await page.goto('/signup');
+  await page.getByLabel('Full Name').fill('New Member');
+  await page.getByLabel('Work Email').fill(email);
+  await page.getByLabel('Password').fill('ValidPassword123');
+  await page.getByRole('button', { name: 'Create Workspace Account' }).click();
+  await expect(page.getByText(/An account already uses this email/)).toBeVisible();
+  expect(signupRequests).toBe(1);
+});
+
+test('password reset confirms success and displays provider failures', async ({ page }) => {
+  let failReset = false;
+  await page.route('**/auth/v1/recover**', (route) => failReset
+    ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Mail provider unavailable', msg: 'Mail provider unavailable' }) })
+    : route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ message: 'Password recovery' }) }));
+
+  await page.goto('/forgot-password');
+  await page.getByLabel('Email Address').fill('member@example.test');
+  await page.getByRole('button', { name: 'Send Reset Link' }).click();
+  await expect(page.getByRole('status')).toContainText('Reset request sent');
+
+  failReset = true;
+  await page.goto('/forgot-password');
+  await page.getByLabel('Email Address').fill('member@example.test');
+  await page.getByRole('button', { name: 'Send Reset Link' }).click();
+  await expect(page.getByText('Mail provider unavailable', { exact: true })).toBeVisible();
+});
+
+test('manager can create and edit users, but Admin is required for role/status and deletion', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'Sarah Smith');
+  await page.goto('/users/add/single');
+
+  await expect(page.getByLabel('Role')).toBeDisabled();
+  await page.getByLabel('Full Name').fill('QA Sample Member');
+  await page.getByLabel('Email Address').fill('qa.sample@example.test');
+  await page.getByRole('button', { name: 'Save User' }).click();
+  await expect(page.getByRole('status')).toContainText('User saved');
+  await expect(page).toHaveURL(/\/users\/all\/list$/);
+
+  const memberRow = page.getByRole('row').filter({ hasText: 'QA Sample Member' });
+  await expect(memberRow).toContainText('qa.sample@example.test');
+  await expect(memberRow.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  await expect(memberRow.getByRole('button', { name: 'Suspend' })).toBeDisabled();
+  await expect(memberRow.getByRole('button', { name: 'Delete' })).toBeDisabled();
+
+  await memberRow.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit User' })).toBeVisible();
+  const editForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Edit User' }) });
+  await expect(editForm.getByLabel('Role')).toBeDisabled();
+  await expect(editForm.getByLabel('Status')).toBeDisabled();
+  await editForm.getByLabel('Department').selectOption('Marketing');
+  await editForm.getByRole('button', { name: 'Save User' }).click();
+  await expect(memberRow).toContainText('Marketing');
+
+  await switchDemoRole(page, 'John Doe');
+  await expect(memberRow.getByRole('button', { name: 'Delete' })).toBeEnabled();
+  await memberRow.getByRole('button', { name: 'Delete' }).click();
+  const confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toContainText('Delete user?');
+  await confirmation.getByRole('button', { name: 'Delete user' }).click();
+  await expect(memberRow).toHaveCount(0);
+  expect(api.users.find((row) => row.email === 'qa.sample@example.test')?.is_deleted).toBe(true);
+  expect(api.writes.filter((write) => write.table === 'users').map((write) => write.method)).toEqual(['POST', 'PATCH', 'PATCH']);
+});
+
+test('directory write failures are shown to the manager with a recovery path', async ({ page }) => {
+  await mockWorkspaceApi(page, { failNextUserCreate: true });
+  await signInAsDemo(page, 'Sarah Smith');
+  await page.goto('/users/add/single');
+  await page.getByLabel('Full Name').fill('Failure Fixture');
+  await page.getByLabel('Email Address').fill('failure.fixture@example.test');
+  await page.getByRole('button', { name: 'Save User' }).click();
+
+  await expect(page.getByText('Mocked directory write failure', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save User' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+});
+
+test('read-only user and manager product permissions match the role policy', async ({ page }) => {
+  const api = await mockWorkspaceApi(page, {
+    products: [{ id: 'product-demo-1', name: 'Demo Widget', sku: 'DEMO-001', price: 25, stock_quantity: 6, category_id: null, status: 'active', description: '' }],
+  });
+  await signInAsDemo(page, 'Mohd Sadaf');
+  await page.goto('/users/all/permissions');
+  await expect(page.getByRole('combobox', { name: /Role for/ }).first()).toBeDisabled();
+
+  await page.goto('/products/all/catalog');
+  let productRow = page.getByRole('row').filter({ hasText: 'Demo Widget' });
+  await expect(productRow.getByRole('button', { name: 'Edit' })).toBeDisabled();
+  await expect(productRow.getByRole('button', { name: 'Delete' })).toBeDisabled();
+  await expect(productRow.getByRole('button', { name: 'Increase Demo Widget stock' })).toBeDisabled();
+
+  await switchDemoRole(page, 'Sarah Smith');
+  productRow = page.getByRole('row').filter({ hasText: 'Demo Widget' });
+  await expect(productRow.getByRole('button', { name: 'Edit' })).toBeEnabled();
+  await expect(productRow.getByRole('button', { name: 'Delete' })).toBeDisabled();
+  const increaseStock = productRow.getByRole('button', { name: 'Increase Demo Widget stock' });
+  await increaseStock.click();
+  await expect(productRow).toContainText('7');
+  expect(api.products[0].stock_quantity).toBe(7);
+
+  await switchDemoRole(page, 'John Doe');
+  await expect(productRow.getByRole('button', { name: 'Delete' })).toBeEnabled();
+  expect(api.writes.some((write) => write.table === 'products' && write.method === 'PATCH')).toBeTruthy();
+});
