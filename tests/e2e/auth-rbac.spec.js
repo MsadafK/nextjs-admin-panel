@@ -183,3 +183,23 @@ test('read-only user and manager product permissions match the role policy', asy
   await expect(productRow.getByRole('button', { name: 'Delete' })).toBeEnabled();
   expect(api.writes.some((write) => write.table === 'products' && write.method === 'PATCH')).toBeTruthy();
 });
+
+test('shared navigation controls expose labeled search and dismiss popovers accessibly', async ({ page }) => {
+  await signInAsDemo(page, 'John Doe');
+
+  const quickSearch = page.getByRole('button', { name: 'Quick search' });
+  await quickSearch.click();
+  const searchInput = page.getByRole('textbox', { name: 'Search workspace, records, and actions' });
+  await expect(searchInput).toBeFocused();
+  await searchInput.fill('Kanban');
+  await expect(page.getByRole('listbox', { name: 'Spotlight search results' })).toBeVisible();
+  await expect(searchInput).toHaveAttribute('aria-activedescendant', /spotlight-option-/);
+  await page.keyboard.press('Escape');
+  await expect(quickSearch).toBeFocused();
+
+  const languageTrigger = page.getByRole('button', { name: 'Change language' });
+  await languageTrigger.click();
+  await expect(page.getByRole('dialog', { name: 'Language' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(languageTrigger).toBeFocused();
+});
