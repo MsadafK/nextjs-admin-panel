@@ -203,3 +203,32 @@ test('shared navigation controls expose labeled search and dismiss popovers acce
   await page.keyboard.press('Escape');
   await expect(languageTrigger).toBeFocused();
 });
+
+test('directory and catalog filter controls have explicit accessible names', async ({ page }) => {
+  await mockWorkspaceApi(page, {
+    products: [{ id: 'product-demo-1', name: 'Demo Widget', sku: 'DEMO-001', price: 25, stock_quantity: 6, category_id: null, status: 'active', description: '' }],
+  });
+  await signInAsDemo(page, 'John Doe');
+
+  await page.goto('/products/all/catalog');
+  await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter products by category' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter products by stock level' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Sort products' })).toBeVisible();
+
+  await page.goto('/products/inventory/stock');
+  await expect(page.getByRole('textbox', { name: 'Search inventory' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter inventory by category' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter inventory by stock level' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Sort inventory' })).toBeVisible();
+
+  await page.goto('/users/active/online');
+  await expect(page.getByRole('textbox', { name: 'Search active users' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter active users by role' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter active users by department' })).toBeVisible();
+
+  await page.goto('/users/all/activity');
+  await expect(page.getByRole('textbox', { name: 'Search user activity' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter activity by time' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter activity by type' }).first()).toBeVisible();
+});

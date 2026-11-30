@@ -157,7 +157,7 @@ export default function UserActivityPage() {
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Search users, emails, or activities…"
+              aria-label="Search user activity" placeholder="Search users, emails, or activities…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`${inputCls} w-full pl-8`}
@@ -179,6 +179,7 @@ export default function UserActivityPage() {
             </button>
 
             <select
+              aria-label="Filter activity by time"
               value={timeFilter}
               onChange={(e) => setTimeFilter(e.target.value)}
               className={`${inputCls} pr-8`}
@@ -190,6 +191,7 @@ export default function UserActivityPage() {
             </select>
 
             <select
+              aria-label="Filter activity by type"
               value={activityType}
               onChange={(e) => setActivityType(e.target.value)}
               className={`${inputCls} pr-8 hidden sm:block`}
@@ -211,6 +213,7 @@ export default function UserActivityPage() {
                   Role
                 </label>
                 <select
+                  aria-label="Filter activity by user role"
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   className={`${inputCls} w-full`}
@@ -227,6 +230,7 @@ export default function UserActivityPage() {
                   Activity Type
                 </label>
                 <select
+                  aria-label="Filter activity by type"
                   value={activityType}
                   onChange={(e) => setActivityType(e.target.value)}
                   className={`${inputCls} w-full`}
@@ -242,6 +246,7 @@ export default function UserActivityPage() {
                   IP Address
                 </label>
                 <input
+                  aria-label="Filter activity by IP address"
                   type="text"
                   value={ipFilter}
                   onChange={(e) => setIpFilter(e.target.value)}
