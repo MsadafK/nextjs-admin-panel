@@ -274,3 +274,21 @@ test('stock alert restock dialog labels its input and restores keyboard focus on
   await expect(dialog).toHaveCount(0);
   await expect(openButton).toBeFocused();
 });
+
+test('product edit modal supports dialog naming and keyboard focus return', async ({ page }) => {
+  await mockWorkspaceApi(page, {
+    products: [{ id: 'editable-widget', name: 'Editable Widget', sku: 'EDIT-001', price: 25, stock_quantity: 6, min_stock_level: 10, category_id: null, status: 'active', description: '' }],
+  });
+  await signInAsDemo(page, 'Sarah Smith');
+  await page.goto('/products/all/catalog');
+
+  const productRow = page.getByRole('row').filter({ hasText: 'Editable Widget' });
+  const editTrigger = productRow.getByRole('button', { name: 'Edit', exact: true });
+  await editTrigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Product' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Product Name' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(editTrigger).toBeFocused();
+});
