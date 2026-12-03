@@ -292,3 +292,21 @@ test('product edit modal supports dialog naming and keyboard focus return', asyn
   await expect(dialog).toHaveCount(0);
   await expect(editTrigger).toBeFocused();
 });
+
+test('create order modal supports dialog naming, keyboard dismissal, and focus return', async ({ page }) => {
+  await mockWorkspaceApi(page, {
+    products: [{ id: 'order-widget', name: 'Order Widget', sku: 'ORD-001', price: 25, stock_quantity: 6, min_stock_level: 2, category_id: null, status: 'active', description: '' }],
+  });
+  await signInAsDemo(page, 'Sarah Smith');
+  await page.goto('/reports/sales/daily');
+
+  const openButton = page.getByRole('button', { name: 'Create Order', exact: true });
+  await openButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Create Order' });
+  const customerName = dialog.getByRole('textbox', { name: 'Customer Name *' });
+  await expect(dialog).toBeVisible();
+  await expect(customerName).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(openButton).toBeFocused();
+});
