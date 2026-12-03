@@ -1,7 +1,7 @@
 // app/products/inventory/alerts/page.js
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   XCircle,
@@ -30,6 +30,24 @@ export default function InventoryAlertsPage() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [restockQty, setRestockQty] = useState(50);
   const [submittingModal, setSubmittingModal] = useState(false);
+  const restockTriggerRef = useRef(null);
+  const restockQuantityRef = useRef(null);
+  const restockDialogRef = useRef(null);
+
+  const openRestock = (product, event) => {
+    restockTriggerRef.current = event.currentTarget;
+    setSelectedProduct(product);
+    setRestockQty(50);
+  };
+
+  const closeRestock = () => {
+    setSelectedProduct(null);
+    requestAnimationFrame(() => restockTriggerRef.current?.focus());
+  };
+
+  useEffect(() => {
+    if (selectedProduct) restockQuantityRef.current?.focus();
+  }, [selectedProduct]);
 
   const alertItems = useMemo(() => {
     return products.filter((p) => {
@@ -70,7 +88,7 @@ export default function InventoryAlertsPage() {
       setSubmittingModal(true);
       const newStock = Number(selectedProduct.stock ?? 0) + Number(restockQty);
       await adjustStock(selectedProduct.id, newStock);
-      setSelectedProduct(null);
+      closeRestock();
     } catch (err) {
       pushToast({ title: 'Stock update failed', subtitle: err.message || 'Unable to update product stock.' });
     } finally {
@@ -89,7 +107,7 @@ export default function InventoryAlertsPage() {
       <ProductKpiSummary products={products} categories={dbCategories} loading={loading}/>
 
       {error && (
-        <div className="card p-4 border-foreground bg-muted text-foreground text-sm">
+        <div role="alert" className="card p-4 border-foreground bg-muted text-foreground text-sm">
           <strong>Database Error:</strong> {error}
         </div>
       )}
@@ -98,6 +116,7 @@ export default function InventoryAlertsPage() {
         <div className="flex-1 relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
+            aria-label="Search low stock alerts"
             type="text"
             placeholder="Search alerts by product or SKU..."
             value={searchQuery}
@@ -108,6 +127,7 @@ export default function InventoryAlertsPage() {
         <div className="relative">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
           <select
+            aria-label="Filter low stock alerts"
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
             className="input pl-9 pr-8 w-full sm:w-auto"
@@ -173,10 +193,7 @@ export default function InventoryAlertsPage() {
                   <button type="button" onClick={() => quickRestock(product, 10)} className="h-9 rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-muted">+10</button>
                   <button type="button" onClick={() => quickRestock(product, 50)} className="h-9 rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-muted">+50</button>
                   <button
-                    onClick={() => {
-                      setSelectedProduct(product);
-                      setRestockQty(50);
-                    }}
+                    onClick={(event) => openRestock(product, event)}
                     className="btn btn-primary bg-foreground text-background hover:bg-foreground/90 w-full sm:w-auto"
                   >
                     <Package size={14} className="mr-2" /> Quick Restock
@@ -195,11 +212,19 @@ export default function InventoryAlertsPage() {
       </div>
 
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="card w-full max-w-sm p-6 shadow-modal space-y-4 border border-border bg-background">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeRestock(); }}>
+          <div ref={restockDialogRef} role="dialog" aria-modal="true" aria-labelledby="restock-dialog-title" onKeyDown={(event) => {
+            if (event.key === 'Escape') { event.preventDefault(); closeRestock(); return; }
+            if (event.key !== 'Tab') return;
+            const focusable = restockDialogRef.current?.querySelectorAll('button:not([disabled]), input:not([disabled])');
+            if (!focusable?.length) return;
+            const first = focusable[0]; const last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+          }} className="card w-full max-w-sm p-6 shadow-modal space-y-4 border border-border bg-background">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-lg font-semibold text-foreground">Restock Item</h2>
-              <button onClick={() => setSelectedProduct(null)} className="btn btn-ghost h-8 w-8 p-0">
+              <h2 id="restock-dialog-title" className="text-lg font-semibold text-foreground">Restock Item</h2>
+              <button type="button" aria-label="Close restock dialog" onClick={closeRestock} className="btn btn-ghost h-8 w-8 p-0">
                 <X size={16} />
               </button>
             </div>
@@ -213,8 +238,10 @@ export default function InventoryAlertsPage() {
 
             <form onSubmit={handleRestockSubmit} className="space-y-4">
               <div>
-                <label className="label block mb-1.5 text-xs font-semibold uppercase">Units to Add</label>
+                <label htmlFor="restock-quantity" className="label block mb-1.5 text-xs font-semibold uppercase">Units to Add</label>
                 <input
+                  id="restock-quantity"
+                  ref={restockQuantityRef}
                   type="number"
                   min="1"
                   required

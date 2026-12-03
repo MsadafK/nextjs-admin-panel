@@ -256,3 +256,21 @@ test('category forms associate labels, validation, and modal names accessibly', 
   await expect(dialog.getByRole('combobox', { name: 'Status' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Close category form' })).toBeVisible();
 });
+
+test('stock alert restock dialog labels its input and restores keyboard focus on close', async ({ page }) => {
+  await mockWorkspaceApi(page, {
+    products: [{ id: 'low-stock-widget', name: 'Low Stock Widget', sku: 'LOW-001', price: 25, stock_quantity: 2, min_stock_level: 10, category_id: null, status: 'active', description: '' }],
+  });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/products/inventory/alerts');
+
+  const openButton = page.getByRole('button', { name: 'Quick Restock' });
+  await openButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Restock Item' });
+  const quantity = dialog.getByRole('spinbutton', { name: 'Units to Add' });
+  await expect(dialog).toBeVisible();
+  await expect(quantity).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(openButton).toBeFocused();
+});
