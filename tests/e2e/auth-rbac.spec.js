@@ -232,3 +232,27 @@ test('directory and catalog filter controls have explicit accessible names', asy
   await expect(page.getByRole('combobox', { name: 'Filter activity by time' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Filter activity by type' }).first()).toBeVisible();
 });
+
+test('category forms associate labels, validation, and modal names accessibly', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+
+  await page.goto('/products/categories/add');
+  const categoryName = page.getByRole('textbox', { name: 'Category Name *' });
+  await expect(categoryName).toBeVisible();
+  await page.getByRole('button', { name: 'Create Category' }).click();
+  await expect(categoryName).toBeFocused();
+  await expect(categoryName).toHaveAttribute('aria-invalid', 'true');
+  const nameErrorId = await categoryName.getAttribute('aria-describedby');
+  await expect(page.locator(`#${nameErrorId}`)).toHaveText('Category name is required.');
+  expect(api.writes.some((write) => write.table === 'categories')).toBeFalsy();
+
+  await page.goto('/products/categories/manage');
+  await page.getByRole('button', { name: 'Add Category' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create New Category' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Category Name *' })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Description (Optional)' })).toBeVisible();
+  await expect(dialog.getByRole('combobox', { name: 'Status' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close category form' })).toBeVisible();
+});

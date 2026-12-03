@@ -108,6 +108,7 @@ export default function ManageCategoriesPage() {
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
+            aria-label="Search categories"
             type="text"
             placeholder="Search categories..."
             value={searchQuery}
@@ -212,22 +213,24 @@ export default function ManageCategoriesPage() {
 
       {modalMode && currentCategory && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="card w-full max-w-md p-6 shadow-modal space-y-4 border border-border bg-background">
+          <div role="dialog" aria-modal="true" aria-labelledby="category-modal-title" className="card w-full max-w-md p-6 shadow-modal space-y-4 border border-border bg-background">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-lg font-semibold text-foreground">
+              <h2 id="category-modal-title" className="text-lg font-semibold text-foreground">
                 {modalMode === 'add' ? 'Create New Category' : 'Edit Category'}
               </h2>
-              <button onClick={() => setModalMode(null)} className="btn btn-ghost h-8 w-8 p-0">
+              <button type="button" aria-label="Close category form" onClick={() => setModalMode(null)} className="btn btn-ghost h-8 w-8 p-0">
                 <X size={16} />
               </button>
             </div>
 
             <form onSubmit={handleSaveCategory} className="space-y-4">
               <div>
-                <label className="label block mb-1.5 text-xs font-semibold uppercase">
+                <label htmlFor="manage-category-name" className="label block mb-1.5 text-xs font-semibold uppercase">
                   Category Name *
                 </label>
                 <input
+                  id="manage-category-name"
+                  autoFocus
                   type="text"
                   required
                   value={currentCategory.name}
@@ -240,10 +243,11 @@ export default function ManageCategoriesPage() {
               </div>
 
               <div>
-                <label className="label block mb-1.5 text-xs font-semibold uppercase">
+                <label htmlFor="manage-category-description" className="label block mb-1.5 text-xs font-semibold uppercase">
                   Description (Optional)
                 </label>
                 <textarea
+                  id="manage-category-description"
                   rows={2}
                   value={currentCategory.description || ''}
                   onChange={(e) =>
@@ -254,8 +258,9 @@ export default function ManageCategoriesPage() {
               </div>
 
               <div>
-                <label className="label block mb-1.5 text-xs font-semibold uppercase">Status</label>
+                <label htmlFor="manage-category-status" className="label block mb-1.5 text-xs font-semibold uppercase">Status</label>
                 <select
+                  id="manage-category-status"
                   value={currentCategory.status}
                   onChange={(e) =>
                     setCurrentCategory({ ...currentCategory, status: e.target.value })

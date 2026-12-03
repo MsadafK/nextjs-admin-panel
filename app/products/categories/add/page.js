@@ -1,7 +1,7 @@
 // app/products/categories/add/page.js
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Tag,
@@ -31,7 +31,9 @@ export default function AddCategoryPage() {
   const [autoSlug, setAutoSlug] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [nameError, setNameError] = useState('');
   const [success, setSuccess] = useState(false);
+  const categoryNameRef = useRef(null);
 
   const generateSlug = (value) =>
     value
@@ -63,12 +65,15 @@ export default function AddCategoryPage() {
     setSuccess(false);
 
     if (!formData.name.trim()) {
-      setError('Category name is required.');
+      setNameError('Category name is required.');
+      requestAnimationFrame(() => categoryNameRef.current?.focus());
       return;
     }
 
     try {
       setSubmitting(true);
+      setNameError('');
+      setError(null);
       await addCategory({
         name: formData.name.trim(),
         slug: formData.slug || generateSlug(formData.name),
@@ -94,7 +99,7 @@ export default function AddCategoryPage() {
       <ProductKpiSummary products={products} categories={dbCategories} loading={loading}/>
 
       {error && (
-        <div className="card p-4 border-foreground bg-muted text-foreground text-sm flex items-center gap-2">
+        <div role="alert" className="card p-4 border-foreground bg-muted text-foreground text-sm flex items-center gap-2">
           <AlertCircle size={16} />
           <span>
             <strong>Error:</strong> {error}
@@ -103,7 +108,7 @@ export default function AddCategoryPage() {
       )}
 
       {success && (
-        <div className="card p-4 border-foreground bg-muted text-foreground text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div role="status" className="card p-4 border-foreground bg-muted text-foreground text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Check size={16} />
             <span>
@@ -131,30 +136,36 @@ export default function AddCategoryPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="label block">
+            <label htmlFor="category-name" className="label block">
               Category Name <span className="text-foreground">*</span>
             </label>
             <div className="relative">
               <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
+                id="category-name"
+                ref={categoryNameRef}
                 type="text"
-                required
+                aria-required="true"
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? 'category-name-error' : undefined}
                 value={formData.name}
-                onChange={handleNameChange}
+                onChange={(event) => { setNameError(''); handleNameChange(event); }}
                 placeholder="e.g. Electronics, Home & Kitchen, Fitness"
                 className="input pl-9 w-full"
               />
             </div>
+            {nameError && <p id="category-name-error" className="text-xs text-foreground">{nameError}</p>}
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="label block">URL Slug</label>
+              <label htmlFor="category-slug" className="label block">URL Slug</label>
               <span className="text-xs text-muted-foreground">Auto-generated from name</span>
             </div>
             <div className="relative">
               <Hash className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input
+                id="category-slug"
                 type="text"
                 value={formData.slug}
                 onChange={handleSlugChange}
@@ -165,10 +176,11 @@ export default function AddCategoryPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="label block">Description</label>
+            <label htmlFor="category-description" className="label block">Description</label>
             <div className="relative">
               <FileText className="absolute left-3 top-3 w-4 h-4 text-muted-foreground" />
               <textarea
+                id="category-description"
                 rows={4}
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
@@ -179,8 +191,9 @@ export default function AddCategoryPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="label block">Visibility Status</label>
+            <label htmlFor="category-visibility" className="label block">Visibility Status</label>
             <select
+              id="category-visibility"
               value={formData.status}
               onChange={(e) => setFormData({ ...formData, status: e.target.value })}
               className="input w-full"
