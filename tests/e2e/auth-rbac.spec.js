@@ -310,3 +310,32 @@ test('create order modal supports dialog naming, keyboard dismissal, and focus r
   await expect(dialog).toHaveCount(0);
   await expect(openButton).toBeFocused();
 });
+
+test('invoice modal contains keyboard focus and returns focus to its trigger', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await page.route('**/rest/v1/orders**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'invoice-order-1', order_number: 'ORD-1001', customer_name: 'Invoice Customer', customer_email: 'invoice@example.test',
+      product_name: 'Invoice Widget', sku: 'INV-001', quantity: 2, unit_price: 25, total_amount: 50,
+      status: 'pending', created_at: '2026-01-15T10:00:00.000Z',
+    }]),
+  }));
+  await signInAsDemo(page, 'Sarah Smith');
+  await page.goto('/reports/sales/daily');
+
+  const invoiceTrigger = page.getByRole('button', { name: 'Invoice' }).first();
+  await expect(invoiceTrigger).toBeVisible();
+  await invoiceTrigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Invoice ORD-1001' });
+  const closeButton = dialog.getByRole('button', { name: 'Close' });
+  const printButton = dialog.getByRole('button', { name: 'Download / Print Invoice' });
+  await expect(dialog).toBeVisible();
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(printButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(invoiceTrigger).toBeFocused();
+});
