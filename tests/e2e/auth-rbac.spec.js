@@ -365,3 +365,31 @@ test('delete order confirmation is keyboard accessible and restores focus on can
   await expect(dialog).toHaveCount(0);
   await expect(deleteTrigger).toBeFocused();
 });
+
+test('message reader traps focus and restores it to the View action', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await page.route('**/rest/v1/notifications**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'reader-message-1', user_id: null, title: 'Keyboard access update', message: 'The inbox message reader is ready.',
+      type: 'general', is_read: false, created_at: '2026-01-15T10:00:00.000Z',
+    }]),
+  }));
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/messages/inbox');
+
+  const viewTrigger = page.getByRole('button', { name: 'View message Keyboard access update' });
+  await expect(viewTrigger).toBeVisible();
+  await viewTrigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Keyboard access update' });
+  const closeButton = dialog.getByRole('button', { name: 'Close reader' });
+  const deleteButton = dialog.getByRole('button', { name: 'Delete' });
+  await expect(dialog).toBeVisible();
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(deleteButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(viewTrigger).toBeFocused();
+});
