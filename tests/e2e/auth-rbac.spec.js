@@ -339,3 +339,29 @@ test('invoice modal contains keyboard focus and returns focus to its trigger', a
   await expect(dialog).toHaveCount(0);
   await expect(invoiceTrigger).toBeFocused();
 });
+
+test('delete order confirmation is keyboard accessible and restores focus on cancel', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await page.route('**/rest/v1/orders**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'delete-order-1', order_number: 'ORD-2001', customer_name: 'Delete Customer', customer_email: 'delete@example.test',
+      product_name: 'Delete Widget', sku: 'DEL-001', quantity: 1, unit_price: 40, total_amount: 40,
+      status: 'pending', created_at: '2026-01-15T10:00:00.000Z',
+    }]),
+  }));
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/reports/sales/daily');
+
+  const deleteTrigger = page.getByRole('button', { name: 'Delete order ORD-2001' });
+  await expect(deleteTrigger).toBeVisible();
+  await deleteTrigger.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Delete order?' });
+  const cancelButton = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(dialog).toBeVisible();
+  await expect(cancelButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(deleteTrigger).toBeFocused();
+});
