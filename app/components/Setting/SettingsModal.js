@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ChevronRight, LayoutDashboard, Monitor, Moon, PanelLeft, PanelLeftClose, Printer, RotateCcw, Shield, Sun, X } from 'lucide-react';
 
@@ -27,17 +27,27 @@ export default function SettingsModal({
   radiusMode = 'default',
   onRadiusModeChange = () => {},
 }) {
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const returnFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const previousOverflow = document.body.style.overflow;
+    returnFocusRef.current = document.activeElement;
     document.body.style.overflow = 'hidden';
-    const closeOnEscape = (event) => { if (event.key === 'Escape') onClose(); };
+    const focusFrame = requestAnimationFrame(() => closeButtonRef.current?.focus());
+    const closeOnEscape = (event) => { if (event.key === 'Escape') onCloseRef.current?.(); };
     window.addEventListener('keydown', closeOnEscape);
     return () => {
+      cancelAnimationFrame(focusFrame);
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', closeOnEscape);
+      if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -49,11 +59,26 @@ export default function SettingsModal({
     onRadiusModeChange('default');
   };
 
+  const keepFocusInside = (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = [...(dialogRef.current?.querySelectorAll('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])') || [])];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <aside role="dialog" aria-modal="true" aria-labelledby="workspace-customizer-title" className="fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full max-w-sm flex-col border-l border-border bg-background bg-white text-foreground shadow-2xl dark:bg-zinc-950" style={{ animation: 'workspace-sheet-in 220ms ease-out' }}>
+    <aside id="workspace-customizer-dialog" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="workspace-customizer-title" onKeyDown={keepFocusInside} className="fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full max-w-sm flex-col border-l border-border bg-background bg-white text-foreground shadow-2xl dark:bg-zinc-950" style={{ animation: 'workspace-sheet-in 220ms ease-out' }}>
       <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-4">
         <div className="min-w-0"><h2 id="workspace-customizer-title" className="text-sm font-semibold text-foreground">Workspace Customizer</h2><p className="mt-1 text-xs text-muted-foreground">Real-time layout &amp; interface preferences</p></div>
-        <button type="button" onClick={onClose} aria-label="Close customizer" className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X size={16}/></button>
+        <button ref={closeButtonRef} type="button" onClick={onClose} aria-label="Close customizer" className="ml-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><X size={16}/></button>
       </header>
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-5">

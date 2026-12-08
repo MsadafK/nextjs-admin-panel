@@ -393,3 +393,21 @@ test('message reader traps focus and restores it to the View action', async ({ p
   await expect(dialog).toHaveCount(0);
   await expect(viewTrigger).toBeFocused();
 });
+
+test('workspace customizer traps focus and restores it to its trigger', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+
+  const openButton = page.getByRole('button', { name: 'Workspace Customizer' });
+  await openButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Workspace Customizer' });
+  const closeButton = dialog.getByRole('button', { name: 'Close customizer' });
+  const printButton = dialog.getByRole('button', { name: 'Print Current Page' });
+  await expect(dialog).toBeVisible();
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(printButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(openButton).toBeFocused();
+});
