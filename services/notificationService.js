@@ -135,7 +135,7 @@ export const notificationService = {
     catch (error) {
       console.warn('Notification delete is suppressed locally because its schema could not be inspected:', error.message);
       emitNotificationsUpdated();
-      return;
+      return { removedLocally: true, warning: `This message was hidden in this browser, but remote deletion could not be verified. ${error.message || ''}`.trim() };
     }
     let existing = null;
     try {
@@ -161,14 +161,27 @@ export const notificationService = {
         is_read: true, read: true, read_at: new Date().toISOString(),
       };
       const payload = Object.fromEntries(Object.entries(fallback).filter(([key]) => columns.includes(key)));
+      let suppressionWarning = '';
       if (payload && Object.keys(payload).length) {
         try {
           const { error: softDeleteError } = await supabase.from('notifications').update(payload).eq('id', id);
-          if (softDeleteError) console.warn('Notification soft-delete was suppressed locally:', softDeleteError.message);
-        } catch (softDeleteError) { console.warn('Notification soft-delete was suppressed locally:', softDeleteError.message); }
-      }
+          if (softDeleteError) {
+            console.warn('Notification soft-delete was suppressed locally:', softDeleteError.message);
+            suppressionWarning = softDeleteError.message;
+          }
+        } catch (softDeleteError) {
+          console.warn('Notification soft-delete was suppressed locally:', softDeleteError.message);
+          suppressionWarning = softDeleteError.message;
+        }
+      } else suppressionWarning = 'The table has no supported fields for a remote soft-delete.';
+      emitNotificationsUpdated();
+      return {
+        removedLocally: true,
+        warning: `This message was hidden in this browser, but remote deletion could not be confirmed.${suppressionWarning ? ` ${suppressionWarning}` : ''}`,
+      };
     }
     emitNotificationsUpdated();
+    return { removed: true };
   },
 
   async deleteMessage(id) { return this.deleteNotification(id); },

@@ -158,7 +158,10 @@ export default function MessagesManager({ mode = 'all' }) {
   const remove = async (message) => {
     setMessages((current) => current.filter((item) => item.id !== message.id));
     setSelected((current) => current?.id === message.id ? null : current);
-    try { await notificationService.deleteNotification(message.id); }
+    try {
+      const result = await notificationService.deleteNotification(message.id);
+      if (result?.warning) setError(result.warning);
+    }
     catch (err) {
       setMessages((current) => current.some((item) => String(item.id) === String(message.id))
         ? current
