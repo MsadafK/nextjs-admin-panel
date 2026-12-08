@@ -214,10 +214,15 @@ export default function SalesOrdersManager({ products: availableProducts = [], o
         sku: selectedProduct?.sku || '', quantity, unitPrice, totalAmount: total, status: form.status,
       });
       setOrders((current) => [created, ...current]);
-      setProducts((current) => current.map((product) => String(product.id) === String(selectedProduct?.id) ? { ...product, stock: Math.max(0, Number(product.stock || 0) - quantity) } : product));
+      if (!created.followUpWarnings?.some((warning) => warning.startsWith('Inventory was not updated:'))) {
+        setProducts((current) => current.map((product) => String(product.id) === String(selectedProduct?.id) ? { ...product, stock: Math.max(0, Number(product.stock || 0) - quantity) } : product));
+      }
       setForm({ customerName: '', customerEmail: '', productId: '', quantity: 1, status: 'pending' });
       closeCreateOrder();
       onOrdersChanged?.();
+      if (created.followUpWarnings?.length) {
+        pushToast({ title: 'Order created with follow-up needed', subtitle: created.followUpWarnings.join(' ') });
+      }
     } catch (createError) { setError(createError.message || 'Could not create the order.'); }
     finally { setBusyId(null); }
   };

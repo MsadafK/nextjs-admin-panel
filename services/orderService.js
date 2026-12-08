@@ -90,7 +90,9 @@ const logOrderCreated = async (order) => {
     }
   } catch (error) {
     console.warn('Order was created, but its audit entry could not be written:', error.message);
+    return error.message || 'The audit entry could not be written.';
   }
+  return null;
 };
 
 export const orderService = {
@@ -136,17 +138,21 @@ export const orderService = {
     if (error) throw error;
     if (data) orderColumns = Object.keys(data);
     const createdOrder = mapOrder(data);
-    await logOrderCreated(createdOrder);
+    const followUpWarnings = [];
+    const auditWarning = await logOrderCreated(createdOrder);
+    if (auditWarning) followUpWarnings.push(`Audit logging did not complete: ${auditWarning}`);
 
     if (input.productId && input.decrementStock !== false && quantity > 0) {
       try {
         const product = await productService.getProducts().then((rows) => rows.find((row) => String(row.id) === String(input.productId)));
-        if (product) await productService.updateStock(product.id, Math.max(0, Number(product.stock || 0) - quantity));
+        if (!product) throw new Error('The selected product is no longer available.');
+        await productService.updateStock(product.id, Math.max(0, Number(product.stock || 0) - quantity));
       } catch (error) {
         console.warn('Order created, but matching product stock could not be adjusted:', error.message);
+        followUpWarnings.push(`Inventory was not updated: ${error.message || 'Stock adjustment failed.'}`);
       }
     }
-    return createdOrder;
+    return followUpWarnings.length ? { ...createdOrder, followUpWarnings } : createdOrder;
   },
 
   async updateOrderStatus(id, newStatus) {
