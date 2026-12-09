@@ -15,13 +15,24 @@ const fulfillJson = (route, status, data) => route.fulfill({
 
 const parseFilter = (value, operator) => value?.startsWith(`${operator}.`) ? value.slice(operator.length + 1) : null;
 
-export async function mockWorkspaceApi(page, { users = demoUsers, products = [], categories = [], failNextUserCreate = false } = {}) {
+export async function mockWorkspaceApi(page, {
+  users = demoUsers,
+  products = [],
+  categories = [],
+  notifications = [],
+  failNextUserCreate = false,
+  failNextNotificationUpdate = false,
+  failNextNotificationDelete = false,
+} = {}) {
   const state = {
     users: users.map((user) => ({ ...user })),
     products: products.map((product) => ({ ...product })),
     categories: categories.map((category) => ({ ...category })),
+    notifications: notifications.map((notification) => ({ ...notification })),
     writes: [],
     failNextUserCreate,
+    failNextNotificationUpdate,
+    failNextNotificationDelete,
   };
 
   await page.route('**/rest/v1/**', async (route) => {
@@ -82,6 +93,46 @@ export async function mockWorkspaceApi(page, { users = demoUsers, products = [],
         const id = parseFilter(url.searchParams.get('id'), 'eq');
         state.products = state.products.filter((product) => String(product.id) !== id);
         return route.fulfill({ status: 204, body: '' });
+      }
+    }
+
+    if (table === 'notifications') {
+      const id = parseFilter(url.searchParams.get('id'), 'eq');
+      if (method === 'GET') {
+        const rows = id ? state.notifications.filter((notification) => String(notification.id) === id) : state.notifications;
+        if (id && request.headers().accept?.includes('vnd.pgrst.object')) {
+          return rows.length ? fulfillJson(route, 200, rows[0]) : fulfillJson(route, 404, { message: 'Notification not found in mock workspace.' });
+        }
+        return fulfillJson(route, 200, rows);
+      }
+      if (method === 'POST') {
+        const payload = Array.isArray(body) ? body[0] : body;
+        const created = { id: `notification-${state.notifications.length + 1}`, created_at: '2026-01-15T10:00:00.000Z', ...payload };
+        state.notifications.unshift(created);
+        return fulfillJson(route, 201, created);
+      }
+      if (method === 'PATCH') {
+        if (state.failNextNotificationUpdate) {
+          state.failNextNotificationUpdate = false;
+          return fulfillJson(route, 500, { message: 'Mocked notification update failure' });
+        }
+        const index = state.notifications.findIndex((notification) => String(notification.id) === id);
+        if (index < 0) return fulfillJson(route, 404, { message: 'Notification not found in mock workspace.' });
+        state.notifications[index] = { ...state.notifications[index], ...body };
+        return request.headers().prefer?.includes('return=representation')
+          ? fulfillJson(route, 200, state.notifications[index])
+          : route.fulfill({ status: 204, body: '' });
+      }
+      if (method === 'DELETE') {
+        if (state.failNextNotificationDelete) {
+          state.failNextNotificationDelete = false;
+          return fulfillJson(route, 500, { message: 'Mocked notification delete failure' });
+        }
+        const removed = state.notifications.filter((notification) => String(notification.id) === id);
+        state.notifications = state.notifications.filter((notification) => String(notification.id) !== id);
+        return request.headers().prefer?.includes('return=representation')
+          ? fulfillJson(route, 200, removed)
+          : route.fulfill({ status: 204, body: '' });
       }
     }
 
