@@ -52,10 +52,10 @@ const QUICK_LINKS = [
 const COMMAND_ROUTES = [...QUICK_LINKS, ...ROUTES.filter((route) => !QUICK_LINKS.some((quick) => quick.href === route.href))];
 const COMMAND_TABS = ['All', 'Actions', 'Users', 'Products', 'Orders', 'Pages'];
 const LANGUAGES = [
-  { code: 'en', name: 'English' }, { code: 'es', name: 'Español' },
-  { code: 'fr', name: 'Français' }, { code: 'de', name: 'Deutsch' },
+  { code: 'en', name: 'English', nativeName: 'English', region: 'United States', dir: 'LTR' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', region: 'India', dir: 'LTR' },
+  { code: 'ar', name: 'Arabic', nativeName: 'العربية', region: 'UAE / MENA', dir: 'RTL' },
 ];
-const LANGUAGE_CODES = { en: 'EN', es: 'ES', fr: 'FR', de: 'DE' };
 const panelClass = 'z-[100] rounded-xl border border-border bg-background bg-white dark:bg-zinc-950 opacity-100 shadow-xl ring-1 ring-black/5';
 const iconButtonClass = 'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-muted/60 hover:text-foreground';
 const fuzzyMatch = (query, text) => {
@@ -335,7 +335,19 @@ export default function Navbar({ onMenuClick, sidebarPosition = 'left', sidebarD
 
         <div className="relative" ref={languageRef}>
           <button id="language-popover-trigger" onClick={() => { setShowLanguage((open) => !open); setShowInbox(false); setShowNotifications(false); setShowProfile(false); }} className={iconButtonClass} aria-label="Change language" aria-haspopup="dialog" aria-controls={showLanguage ? 'language-popover' : undefined} aria-expanded={showLanguage} title="Change language"><Languages size={17}/></button>
-          {showLanguage && <div id="language-popover" role="dialog" aria-labelledby="language-popover-title" className={`absolute right-0 top-11 w-48 p-1.5 ${panelClass}`}><p id="language-popover-title" className="mb-1 border-b border-border px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Language</p>{LANGUAGES.map((item) => <button key={item.code} onClick={() => { setLanguage?.(item.code); setShowLanguage(false); }} className={`flex min-h-10 w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors ${language === item.code ? 'bg-foreground font-medium text-background' : 'text-foreground hover:bg-muted'}`}><span>{item.name}</span><span className="flex items-center gap-2">{language === item.code && <Check size={14}/>}<span className={`rounded border px-1 py-0.5 font-mono text-[10px] ${language === item.code ? 'border-background/30 bg-background/10 text-background' : 'border-border bg-muted text-muted-foreground'}`}>{LANGUAGE_CODES[item.code]}</span></span></button>)}</div>}
+          {showLanguage && <div id="language-popover" role="dialog" aria-labelledby="language-popover-title" className={`absolute right-0 top-11 w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-background p-2 shadow-xl ${panelClass}`}>
+            <div className="flex items-center justify-between gap-2 border-b border-border px-1.5 pb-2"><p id="language-popover-title" className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Workspace Language & Region</p><span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase">{language === 'ar' ? 'RTL' : 'LTR'}</span></div>
+            <div className="mt-2 flex flex-col gap-1.5">{LANGUAGES.map((item) => <button key={item.code} type="button" aria-pressed={language === item.code} onClick={() => {
+              const previousLanguage = language || 'en';
+              setLanguage?.(item.code);
+              setShowLanguage(false);
+              pushToast({ title: `Language changed to ${item.nativeName}`, subtitle: `${item.dir} Mode`, onUndo: () => setLanguage?.(previousLanguage) });
+            }} className={`flex w-full items-center justify-between gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors ${language === item.code ? 'border-foreground bg-foreground text-background' : 'border-transparent bg-background hover:border-border hover:bg-muted'}`}>
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-semibold ${language === item.code ? 'border-background/30 bg-background text-foreground' : 'border-border bg-muted text-foreground'}`}>{item.code.toUpperCase()}</span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-medium">{item.nativeName}</span><span className={`mt-0.5 block text-[10px] ${language === item.code ? 'text-background/75' : 'text-muted-foreground'}`}>{item.region} · {item.dir}</span></span>
+              {language === item.code && <Check size={14} className="shrink-0"/>}
+            </button>)}</div>
+          </div>}
         </div>
 
         <div className="relative" ref={profileRef}>

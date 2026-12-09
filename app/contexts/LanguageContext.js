@@ -4,19 +4,51 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 
 const LanguageContext = createContext();
+const SUPPORTED_LOCALES = new Set(['en', 'hi', 'ar']);
+const CORE_TRANSLATIONS = {
+  en: {
+    overview: 'Overview', management: 'Management', workspace: 'Workspace', system: 'System',
+    notifications: 'Notifications', account_settings: 'Account Settings',
+  },
+  hi: {
+    overview: 'अवलोकन', management: 'प्रबंधन', workspace: 'कार्यक्षेत्र', system: 'सिस्टम',
+    dashboard: 'डैशबोर्ड', analytics: 'विश्लेषण', reports: 'रिपोर्ट', users: 'उपयोगकर्ता',
+    products: 'उत्पाद', messages: 'संदेश', calendar: 'कैलेंडर', performance: 'प्रदर्शन',
+    security: 'सुरक्षा', settings: 'सेटिंग्स', notifications: 'सूचनाएँ', all_users: 'सभी उपयोगकर्ता',
+    user_list: 'उपयोगकर्ता सूची', user_activity: 'उपयोगकर्ता गतिविधि', user_permissions: 'उपयोगकर्ता अनुमतियाँ',
+    add_user: 'उपयोगकर्ता जोड़ें', active_users: 'सक्रिय उपयोगकर्ता', profile: 'प्रोफ़ाइल',
+    account_settings: 'खाता सेटिंग्स', sign_out: 'साइन आउट', search: 'खोजें',
+  },
+  ar: {
+    overview: 'نظرة عامة', management: 'الإدارة', workspace: 'مساحة العمل', system: 'النظام',
+    dashboard: 'لوحة المعلومات', analytics: 'التحليلات', reports: 'التقارير', users: 'المستخدمون',
+    products: 'المنتجات', messages: 'الرسائل', calendar: 'التقويم', performance: 'الأداء',
+    security: 'الأمان', settings: 'الإعدادات', notifications: 'الإشعارات', all_users: 'كل المستخدمين',
+    user_list: 'قائمة المستخدمين', user_activity: 'نشاط المستخدم', user_permissions: 'صلاحيات المستخدم',
+    add_user: 'إضافة مستخدم', active_users: 'المستخدمون النشطون', profile: 'الملف الشخصي',
+    account_settings: 'إعدادات الحساب', sign_out: 'تسجيل الخروج', search: 'بحث',
+  },
+};
 
 export function LanguageProvider({ children }) {
   const [language, setLanguage] = useState('en');
 
   useEffect(() => {
-    const savedLanguage = localStorage.getItem('language') || 'en';
-    setLanguage(savedLanguage);
+    const savedLanguage = localStorage.getItem('adminpro_locale') || localStorage.getItem('language') || 'en';
+    setLanguage(SUPPORTED_LOCALES.has(savedLanguage) ? savedLanguage : 'en');
   }, []);
 
   const changeLanguage = (newLanguage) => {
+    if (!SUPPORTED_LOCALES.has(newLanguage)) return;
     setLanguage(newLanguage);
+    localStorage.setItem('adminpro_locale', newLanguage);
     localStorage.setItem('language', newLanguage);
   };
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+  }, [language]);
 
   // Comprehensive translation function
   const t = (key) => {
@@ -706,7 +738,7 @@ export function LanguageProvider({ children }) {
         info: 'Information'
       }
     };
-    return translations[language]?.[key] || key;
+    return CORE_TRANSLATIONS[language]?.[key] || translations[language]?.[key] || key;
   };
 
   return (

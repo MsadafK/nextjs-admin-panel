@@ -199,7 +199,7 @@ test('shared navigation controls expose labeled search and dismiss popovers acce
 
   const languageTrigger = page.getByRole('button', { name: 'Change language' });
   await languageTrigger.click();
-  await expect(page.getByRole('dialog', { name: 'Language' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Workspace Language & Region' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(languageTrigger).toBeFocused();
 });
