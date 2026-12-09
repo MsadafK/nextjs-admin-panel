@@ -1,5 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000';
+const port = new URL(baseURL).port || '3000';
+const serverCommand = port === '3000'
+  ? `npm run dev -- --port ${port}`
+  : `cross-env NEXT_DIST_DIR=.next-playwright npm run dev -- --port ${port}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -7,7 +13,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -18,8 +24,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
+    command: serverCommand,
+    url: baseURL,
     reuseExistingServer: true,
     timeout: 120_000,
   },

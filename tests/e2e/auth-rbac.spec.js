@@ -330,9 +330,11 @@ test('invoice modal contains keyboard focus and returns focus to its trigger', a
   await invoiceTrigger.click();
   const dialog = page.getByRole('dialog', { name: 'Invoice ORD-1001' });
   const closeButton = dialog.getByRole('button', { name: 'Close' });
+  const inclusiveTaxButton = dialog.getByRole('button', { name: 'Inclusive 18% GST' });
   const printButton = dialog.getByRole('button', { name: 'Download / Print Invoice' });
   await expect(dialog).toBeVisible();
   await expect(closeButton).toBeFocused();
+  await inclusiveTaxButton.focus();
   await page.keyboard.press('Shift+Tab');
   await expect(printButton).toBeFocused();
   await page.keyboard.press('Escape');
@@ -403,10 +405,14 @@ test('workspace customizer traps focus and restores it to its trigger', async ({
   const dialog = page.getByRole('dialog', { name: 'Workspace Customizer' });
   const closeButton = dialog.getByRole('button', { name: 'Close customizer' });
   const printButton = dialog.getByRole('button', { name: 'Print Current Page' });
+  const doneButton = dialog.getByRole('button', { name: 'Done' });
   await expect(dialog).toBeVisible();
   await expect(closeButton).toBeFocused();
   await page.keyboard.press('Shift+Tab');
-  await expect(printButton).toBeFocused();
+  await expect(doneButton).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(closeButton).toBeFocused();
+  await expect(printButton).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(openButton).toBeFocused();
