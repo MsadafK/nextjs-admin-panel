@@ -63,7 +63,7 @@ test('failed read update restores the unread row and shows retryable feedback', 
   const messageRow = page.getByRole('row').filter({ hasText: 'Quarterly service update' });
   await messageRow.getByRole('button', { name: 'Read', exact: true }).click();
 
-  await expect(page.getByRole('alert')).toContainText('Mocked notification update failure');
+  await expect(page.locator('p[role="alert"]')).toContainText('Mocked notification update failure');
   await expect(messageRow).toContainText('Unread');
   expect(api.notifications[0].is_read).toBe(false);
 });
@@ -81,7 +81,7 @@ test('unconfirmed remote deletion explains that the message was only hidden loca
   await messageRow.getByRole('button', { name: 'Delete' }).click();
 
   await expect(messageRow).toHaveCount(0);
-  await expect(page.getByRole('alert')).toContainText('hidden in this browser, but remote deletion could not be confirmed');
+  await expect(page.locator('p[role="alert"]')).toContainText('hidden in this browser, but remote deletion could not be confirmed');
   expect(api.notifications).toHaveLength(1);
   expect(api.writes.some((write) => write.table === 'notifications' && write.method === 'DELETE')).toBeTruthy();
   expect(api.writes.some((write) => write.table === 'notifications' && write.method === 'PATCH')).toBeTruthy();
