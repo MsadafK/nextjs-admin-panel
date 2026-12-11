@@ -5,6 +5,7 @@ import { mockWorkspaceApi, signInAsDemo } from './helpers/mockSupabase';
 
 const appDirectory = path.resolve(process.cwd(), 'app');
 const viewportWidths = [320, 768, 1024, 1440];
+const routeBatchSize = 3;
 
 function collectPageFiles(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -38,25 +39,32 @@ const routesByPillar = routesToCheck.reduce((groups, route) => {
 }, {});
 
 for (const [pillar, routes] of Object.entries(routesByPillar)) {
-  test(`responsive route group: ${pillar} (${routes.length} routes)`, async ({ page }) => {
-    test.setTimeout(10 * 60 * 1000);
-    await mockWorkspaceApi(page);
-    await signInAsDemo(page, 'John Doe');
+  const batches = Array.from({ length: Math.ceil(routes.length / routeBatchSize) }, (_, index) =>
+    routes.slice(index * routeBatchSize, (index + 1) * routeBatchSize));
 
-    for (const route of routes) {
-      await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-      await page.waitForTimeout(80);
+  batches.forEach((routeBatch, batchIndex) => {
+    test(`responsive routes: ${pillar} ${batchIndex + 1}/${batches.length} (${routeBatch.length} routes)`, async ({ page }) => {
+      test.setTimeout(2 * 60 * 1000);
+      await mockWorkspaceApi(page);
+      await signInAsDemo(page, 'John Doe');
 
-      for (const width of viewportWidths) {
-        await page.setViewportSize({ width, height: 900 });
-        await page.waitForTimeout(40);
-        const dimensions = await page.evaluate(() => ({
-          viewport: window.innerWidth,
-          document: document.documentElement.scrollWidth,
-          body: document.body.scrollWidth,
-        }));
-        expect(Math.max(dimensions.document, dimensions.body), `${route} overflows horizontally at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
+      for (const route of routeBatch) {
+        await test.step(`check ${route}`, async () => {
+          await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+          await page.waitForTimeout(80);
+
+          for (const width of viewportWidths) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.waitForTimeout(40);
+            const dimensions = await page.evaluate(() => ({
+              viewport: window.innerWidth,
+              document: document.documentElement.scrollWidth,
+              body: document.body.scrollWidth,
+            }));
+            expect(Math.max(dimensions.document, dimensions.body), `${route} overflows horizontally at ${width}px`).toBeLessThanOrEqual(dimensions.viewport);
+          }
+        });
       }
-    }
+    });
   });
 }
