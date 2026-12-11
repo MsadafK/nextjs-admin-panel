@@ -40,6 +40,13 @@ export default function BulkImportUsersPage() {
     if (!file) return;
     setError(null);
     setMessage(null);
+    setParsedUsers([]);
+
+    if (file.size > 10 * 1024 * 1024) {
+      setError('This file is larger than 10 MB. Choose a smaller CSV file and try again.');
+      e.target.value = '';
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -55,8 +62,30 @@ export default function BulkImportUsersPage() {
         return;
       }
 
+      const parseCsvLine = (line) => {
+        const values = [];
+        let value = '';
+        let inQuotes = false;
+        for (let index = 0; index < line.length; index += 1) {
+          const character = line[index];
+          if (character === '"' && line[index + 1] === '"' && inQuotes) {
+            value += '"';
+            index += 1;
+          } else if (character === '"') {
+            inQuotes = !inQuotes;
+          } else if (character === ',' && !inQuotes) {
+            values.push(value.trim());
+            value = '';
+          } else {
+            value += character;
+          }
+        }
+        values.push(value.trim());
+        return values;
+      };
+
       const rows = lines.slice(1).map((line) => {
-        const [name, email, department, role, status] = line.split(',').map((s) => s?.trim());
+        const [name, email, department, role, status] = parseCsvLine(line);
         return {
           name: name || 'New User',
           email: email || '',
@@ -66,8 +95,16 @@ export default function BulkImportUsersPage() {
         };
       });
 
-      setParsedUsers(rows.filter((r) => r.email.includes('@')));
+      const validRows = rows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email));
+      const skippedCount = rows.length - validRows.length;
+      setParsedUsers(validRows);
+      if (validRows.length === 0) {
+        setError('No valid user rows were found. Check that the CSV contains correctly formatted email addresses.');
+      } else if (skippedCount > 0) {
+        setError(`${skippedCount} row(s) were skipped because their email address is missing or invalid.`);
+      }
     };
+    reader.onerror = () => setError('The selected file could not be read. Choose the CSV again or save a fresh copy.');
     reader.readAsText(file);
   };
 
@@ -96,7 +133,7 @@ export default function BulkImportUsersPage() {
       <UserKpiSummary users={users} loading={loading}/>
 
       {error && (
-        <div className="card p-4 border border-foreground bg-muted text-foreground text-sm flex items-center gap-2">
+        <div role="alert" className="card p-4 border border-foreground bg-muted text-foreground text-sm flex items-center gap-2">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
