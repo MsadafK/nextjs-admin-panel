@@ -11,14 +11,17 @@ import {
   AlertCircle,
   Users,
   Trash2,
+  Lock,
 } from 'lucide-react';
 import { userService } from '@/services/userService';
+import { useAuth } from '@/app/contexts/AuthContext';
 import { useUsers } from '@/hooks/useUsers';
 import UserPageHeader from '@/app/components/Users/UserPageHeader';
 import UserKpiSummary from '@/app/components/Users/UserKpiSummary';
 
 export default function BulkImportUsersPage() {
   const router = useRouter();
+  const { isAdmin, isManager } = useAuth();
   const { users, loading, refreshUsers } = useUsers();
   const [parsedUsers, setParsedUsers] = useState([]);
   const [importing, setImporting] = useState(false);
@@ -86,11 +89,12 @@ export default function BulkImportUsersPage() {
 
       const rows = lines.slice(1).map((line) => {
         const [name, email, department, role, status] = parseCsvLine(line);
+        const normalizedRole = (role || 'user').toLowerCase();
         return {
           name: name || 'New User',
           email: email || '',
           department: department || 'General',
-          role: (role || 'user').toLowerCase(),
+          role: isAdmin && ['admin', 'manager', 'user'].includes(normalizedRole) ? normalizedRole : 'user',
           status: (status || 'active').toLowerCase(),
         };
       });
@@ -109,13 +113,17 @@ export default function BulkImportUsersPage() {
   };
 
   const handleBulkImportToSupabase = async () => {
+    if (!isManager) {
+      setError('Bulk user imports require Manager or Admin privileges.');
+      return;
+    }
     if (parsedUsers.length === 0) return;
     setImporting(true);
     setError(null);
 
     try {
       for (const user of parsedUsers) {
-        await userService.createUser(user);
+        await userService.createUser({ ...user, role: isAdmin ? user.role : 'user' });
       }
       await refreshUsers();
       setMessage(`Successfully imported ${parsedUsers.length} users into Supabase!`);
@@ -259,12 +267,13 @@ export default function BulkImportUsersPage() {
                 <Trash2 size={13} className="mr-1" /> Clear
               </button>
               <button
-                disabled={importing}
+                disabled={importing || !isManager}
+                title={!isManager ? 'Requires Manager or Admin privileges' : undefined}
                 onClick={handleBulkImportToSupabase}
-                className="btn btn-primary bg-foreground text-background hover:bg-foreground/90 h-8 text-xs"
+                className="btn btn-primary bg-foreground text-background hover:bg-foreground/90 h-8 text-xs disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Check size={14} className="mr-1.5" />
-                {importing ? 'Importing to Supabase...' : 'Confirm Bulk Import'}
+                {!isManager ? <Lock size={14} className="mr-1.5"/> : <Check size={14} className="mr-1.5" />}
+                {importing ? 'Importing to Supabase...' : !isManager ? 'Manager or Admin Required' : 'Confirm Bulk Import'}
               </button>
             </div>
           </div>

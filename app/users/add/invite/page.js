@@ -11,10 +11,12 @@ import {
 } from 'lucide-react';
 import { useUsers } from '@/hooks/useUsers';
 import { userService } from '@/services/userService';
+import { useAuth } from '@/app/contexts/AuthContext';
 import UserPageHeader from '@/app/components/Users/UserPageHeader';
 import UserKpiSummary from '@/app/components/Users/UserKpiSummary';
 
 export default function InviteUsersPage() {
+  const { isAdmin, isManager } = useAuth();
   const { users, loading, refreshUsers } = useUsers();
 
   const [emails, setEmails] = useState([{ email: '', role: 'user', department: 'General' }]);
@@ -35,6 +37,10 @@ export default function InviteUsersPage() {
 
   const handleSendInvitations = async (e) => {
     e.preventDefault();
+    if (!isManager) {
+      setFeedback({ type: 'error', text: 'Creating invitations requires Manager or Admin privileges.' });
+      return;
+    }
     const enteredRows = emails.filter((row) => row.email.trim());
     const validRows = enteredRows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email.trim()));
     if (validRows.length === 0) {
@@ -55,7 +61,7 @@ export default function InviteUsersPage() {
         await userService.createUser({
           name: formattedName,
           email: row.email.trim(),
-          role: row.role,
+          role: isAdmin ? row.role : 'user',
           department: row.department,
           status: 'active',
         });
@@ -144,17 +150,19 @@ export default function InviteUsersPage() {
                   <option value="Support">Support</option>
                 </select>
                 <select
+                  aria-label={`Role for invitation ${idx + 1}`}
+                  disabled={!isAdmin}
                   value={row.role}
                   onChange={(e) => handleEmailChange(idx, 'role', e.target.value)}
-                  className="input w-full"
+                  className="input w-full disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <option value="user">User</option>
-                  <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
+                  {isAdmin && <><option value="manager">Manager</option><option value="admin">Admin</option></>}
                 </select>
               </div>
             ))}
           </div>
+          {!isAdmin && <p className="text-xs text-muted-foreground">Invitations created from this account receive the User role. Role assignment requires Admin privileges.</p>}
 
           <div className="space-y-1.5">
             <label className="label block">Custom Invitation Message (Optional)</label>
