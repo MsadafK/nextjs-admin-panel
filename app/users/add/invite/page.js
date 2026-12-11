@@ -35,9 +35,17 @@ export default function InviteUsersPage() {
 
   const handleSendInvitations = async (e) => {
     e.preventDefault();
-    const validRows = emails.filter((r) => r.email.trim().includes('@'));
-    if (validRows.length === 0) return;
+    const enteredRows = emails.filter((row) => row.email.trim());
+    const validRows = enteredRows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email.trim()));
+    if (validRows.length === 0) {
+      setFeedback({
+        type: 'error',
+        text: enteredRows.length ? 'Enter a valid email address for each invitation.' : 'Add at least one email address before sending invitations.',
+      });
+      return;
+    }
 
+    let provisionedCount = 0;
     try {
       setSubmitting(true);
       setFeedback(null);
@@ -51,21 +59,30 @@ export default function InviteUsersPage() {
           department: row.department,
           status: 'active',
         });
+        provisionedCount += 1;
       }
       await refreshUsers();
       setEmails([{ email: '', role: 'user', department: 'General' }]);
-      setFeedback(`Invited and provisioned ${validRows.length} user(s) in Supabase!`);
+      setFeedback({ type: 'success', text: `Invited and provisioned ${validRows.length} user(s).` });
     } catch (err) {
-      setFeedback('Error sending invite: ' + err.message);
+      const partial = provisionedCount
+        ? ` ${provisionedCount} of ${validRows.length} invitation(s) were already provisioned.`
+        : '';
+      setFeedback({ type: 'error', text: `Could not send all invitations: ${err.message || 'Please try again.'}${partial}` });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText('https://adminpro.app/invite/workspace-access');
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText('https://adminpro.app/invite/workspace-access');
+      setCopied(true);
+      setFeedback({ type: 'success', text: 'Invite link copied to clipboard.' });
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setFeedback({ type: 'error', text: 'Could not access the clipboard. Select and copy the invite link manually.' });
+    }
   };
 
   return (
@@ -73,9 +90,9 @@ export default function InviteUsersPage() {
       <UserPageHeader title="Invite Users" description="Provision new team accounts directly in the live public.users directory." loading={loading} onRefresh={refreshUsers} users={users}/>
 
       {feedback && (
-        <div className="card p-4 border border-foreground bg-foreground text-background text-sm flex items-center justify-between">
-          <span>{feedback}</span>
-          <button onClick={() => setFeedback(null)} className="text-xs underline">
+        <div role={feedback.type === 'error' ? 'alert' : 'status'} className={`card p-4 border border-foreground text-sm flex items-center justify-between gap-3 ${feedback.type === 'error' ? 'bg-muted text-foreground' : 'bg-foreground text-background'}`}>
+          <span>{feedback.text}</span>
+          <button type="button" onClick={() => setFeedback(null)} className="shrink-0 text-xs underline">
             Dismiss
           </button>
         </div>
