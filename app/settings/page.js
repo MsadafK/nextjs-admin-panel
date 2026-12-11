@@ -25,6 +25,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [storageWarning, setStorageWarning] = useState('');
   const [connectedTables, setConnectedTables] = useState(0);
 
   const load = useCallback(async () => {
@@ -48,12 +49,17 @@ export default function SettingsPage() {
   }, [currentUser?.email]);
   useEffect(() => { load(); }, [load]);
 
-  const changePreference = (key, value) => setPreferences((current) => {
-    const next = { ...current, [key]: value === undefined ? !current[key] : value };
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, darkMode: isDark })); } catch { /* browser storage may be disabled */ }
-    return next;
-  });
-  const resetChanges = () => { setProfile(savedProfile || { name: '', email: '', department: '', role: 'admin', status: 'active' }); setPreferences(savedPreferences); setError(''); setSuccess('Unsaved changes reset.'); };
+  const changePreference = (key, value) => {
+    const next = { ...preferences, [key]: value === undefined ? !preferences[key] : value };
+    setPreferences(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, darkMode: isDark }));
+      setStorageWarning('');
+    } catch {
+      setStorageWarning('This preference changed for this session, but could not be saved in this browser. Check browser storage settings or available space.');
+    }
+  };
+  const resetChanges = () => { setProfile(savedProfile || { name: '', email: '', department: '', role: 'admin', status: 'active' }); setPreferences(savedPreferences); setError(''); setStorageWarning(''); setSuccess('Unsaved changes reset.'); };
   const save = async (event) => {
     event.preventDefault(); setSaving(true); setError(''); setSuccess('');
     try {
@@ -61,8 +67,16 @@ export default function SettingsPage() {
       const updated = await settingsService.updateAdminProfile(profileId, profile);
       const nextProfile = { name: updated.full_name || '', email: updated.email || '', department: updated.department || '', role: updated.role || 'admin', status: updated.status || 'active' };
       const nextPreferences = { ...preferences, darkMode: isDark };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPreferences));
-      setProfile(nextProfile); setSavedProfile(nextProfile); setSavedPreferences(preferences); setSuccess('Admin profile and workspace preferences saved.');
+      let preferencesSaved = true;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPreferences));
+        setStorageWarning('');
+      } catch {
+        preferencesSaved = false;
+        setStorageWarning('Admin profile was saved, but workspace preferences could not be saved in this browser. Check browser storage settings or available space.');
+      }
+      setProfile(nextProfile); setSavedProfile(nextProfile); setSavedPreferences(preferences);
+      setSuccess(preferencesSaved ? 'Admin profile and workspace preferences saved.' : 'Admin profile saved successfully.');
       updateCurrentUser({ id: updated.id, ...nextProfile });
     } catch (saveError) { setError(saveError.message || 'Could not save workspace settings.'); }
     finally { setSaving(false); }
@@ -72,7 +86,7 @@ export default function SettingsPage() {
   return <div className="mx-auto min-h-full max-w-7xl space-y-5 bg-background p-4 text-foreground sm:p-6">
     <form id="settings-form" onSubmit={save} className="space-y-5">
       <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight sm:text-2xl">Workspace &amp; Account Settings<span className="h-2 w-2 rounded-full bg-foreground" title="Live Supabase sync"/></h1><p className="mt-1 text-sm text-muted-foreground">Admin profile syncs with Supabase; workspace preferences are saved in this browser.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={resetChanges} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-4 text-xs font-medium hover:bg-muted"><RotateCcw size={14}/>Reset Changes</button><button type="submit" disabled={loading || saving} className="inline-flex h-9 items-center gap-2 rounded-md bg-foreground px-4 text-xs font-medium text-background"><Save size={14}/>{saving ? 'Saving…' : 'Save Changes'}</button></div></header>
-      {error && <p role="alert" className="rounded-md border border-border bg-muted p-3 text-sm">{error}</p>}{success && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm">{success}</p>}
+      {error && <p role="alert" className="rounded-md border border-border bg-muted p-3 text-sm">{error}</p>}{storageWarning && <p role="alert" className="rounded-md border border-border bg-muted p-3 text-sm">{storageWarning}</p>}{success && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm">{success}</p>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-5 xl:col-span-2">
           <section className="rounded-xl border border-border bg-card p-5 sm:p-6"><div className="mb-5"><h2 className="flex items-center gap-2 text-base font-semibold"><UserRound size={16}/>Admin Profile (Synced with public.users)</h2><p className="mt-1 text-xs text-muted-foreground">Changes update the selected admin record.</p></div>{loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading profile…</p> : <div className="grid grid-cols-1 gap-4 md:grid-cols-2"><label className="text-xs font-medium">Full Name<input required value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} className={control}/></label><label className="text-xs font-medium">Email Address<input required type="email" value={profile.email} onChange={(event) => setProfile({ ...profile, email: event.target.value })} className={control}/></label><label className="text-xs font-medium">Role<select value={profile.role} onChange={(event) => setProfile({ ...profile, role: event.target.value })} className={control}>{['admin', 'manager', 'user'].map((role) => <option key={role} value={role}>{role}</option>)}</select></label><label className="text-xs font-medium">Department<input value={profile.department} onChange={(event) => setProfile({ ...profile, department: event.target.value })} className={control}/></label><label className="text-xs font-medium">Status<select value={profile.status} onChange={(event) => setProfile({ ...profile, status: event.target.value })} className={control}>{['active', 'inactive', 'suspended'].map((status) => <option key={status} value={status}>{status}</option>)}</select></label><div className="flex items-end"><button type="submit" disabled={loading || saving} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-4 text-xs font-medium hover:bg-muted"><Check size={14}/>Save Profile</button></div></div>}</section>
