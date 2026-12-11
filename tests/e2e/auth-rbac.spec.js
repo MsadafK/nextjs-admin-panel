@@ -417,3 +417,33 @@ test('workspace customizer traps focus and restores it to its trigger', async ({
   await expect(dialog).toHaveCount(0);
   await expect(openButton).toBeFocused();
 });
+
+test('manager cannot assign elevated roles through invitations, bulk import, or profile settings', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'Sarah Smith');
+
+  await page.goto('/users/add/invite');
+  const inviteRole = page.getByRole('combobox', { name: 'Role for invitation 1' });
+  await expect(inviteRole).toBeDisabled();
+  await expect(inviteRole.getByRole('option', { name: 'Admin' })).toHaveCount(0);
+  await page.getByPlaceholder('user@example.com').fill('manager.invite@example.test');
+  await page.getByRole('button', { name: 'Send Invitations' }).click();
+  await expect(page.getByRole('status')).toContainText('Invited and provisioned 1 user');
+  expect(api.users.find((user) => user.email === 'manager.invite@example.test')?.role).toBe('user');
+
+  await page.goto('/users/add/bulk');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'role-escalation.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email,Department,Role,Status\nCSV Member,csv.member@example.test,Sales,admin,active\n'),
+  });
+  const bulkRow = page.getByRole('row').filter({ hasText: 'csv.member@example.test' });
+  await expect(bulkRow).toContainText('user');
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+  await expect(page.getByRole('status')).toContainText('Successfully imported 1 users');
+  expect(api.users.find((user) => user.email === 'csv.member@example.test')?.role).toBe('user');
+
+  await page.goto('/settings');
+  await expect(page.getByRole('combobox', { name: 'Role' })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Status' })).toBeDisabled();
+});

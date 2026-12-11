@@ -148,7 +148,7 @@ export default function BulkImportUsersPage() {
       )}
 
       {message && (
-        <div className="card p-4 border border-foreground bg-foreground text-background text-sm flex items-center justify-between">
+        <div role="status" className="card p-4 border border-foreground bg-foreground text-background text-sm flex items-center justify-between">
           <span className="flex items-center gap-2">
             <Check size={16} />
             {message}
