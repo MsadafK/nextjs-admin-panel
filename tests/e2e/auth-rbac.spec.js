@@ -37,6 +37,15 @@ test('email login shows a clear error for invalid credentials', async ({ page })
   await expect(page).toHaveURL(/\/login$/);
 });
 
+test('not found page exposes a useful page heading to assistive technology', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/this-route-does-not-exist');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Go to Dashboard/ })).toBeVisible();
+});
+
 test('email login accepts a matching Auth identity and workspace profile', async ({ page }) => {
   const user = authUser({ email: 'e2e.member@example.test', name: 'E2E Member' });
   const session = authSession(user);

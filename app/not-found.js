@@ -4,14 +4,14 @@ import Link from 'next/link';
 export default function NotFound() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[70vh] px-4 text-center">
-      {/* Large 404 */}
+      <h1 className="sr-only">Page not found</h1>
       <div className="relative mb-8">
-        <h1 className="text-[10rem] sm:text-[14rem] font-bold leading-none tracking-tighter text-foreground/5 select-none">
+        <span aria-hidden="true" className="text-[10rem] sm:text-[14rem] font-bold leading-none tracking-tighter text-foreground/5 select-none">
           404
-        </h1>
+        </span>
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="space-y-2">
-            <p className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground">
+            <p className="text-4xl sm:text-5xl font-bold tracking-tight text-foreground" aria-hidden="true">
               Page not found
             </p>
             <p className="text-sm sm:text-base text-muted-foreground max-w-md mx-auto">
