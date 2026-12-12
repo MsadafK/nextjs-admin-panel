@@ -32,7 +32,7 @@ test('language picker persists Hindi and Arabic and synchronizes page direction'
   await expect.poll(() => page.evaluate(() => localStorage.getItem('adminpro_locale'))).toBe('hi');
 });
 
-test('RTL product catalog stays within narrow and desktop viewports', async ({ page }) => {
+test('RTL workspace data routes stay within narrow and desktop viewports', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockWorkspaceApi(page, {
     products: [{ id: 'rtl-product', name: 'RTL Catalog Item', sku: 'RTL-001', price: 25, stock_quantity: 6, min_stock_level: 2, category_id: null, status: 'active', description: '' }],
@@ -41,13 +41,16 @@ test('RTL product catalog stays within narrow and desktop viewports', async ({ p
 
   await page.getByRole('button', { name: 'Change language' }).click();
   await page.getByRole('dialog', { name: 'Workspace Language & Region' }).getByRole('button', { name: /العربية/ }).click();
-  await page.goto('/products/all/catalog');
-
-  for (const width of [320, 768, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const route of ['/products/all/catalog', '/users/all/list', '/reports/sales/daily', '/calendar']) {
+    await page.goto(route);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
-    const pageWidth = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));
-    expect(pageWidth.document, `RTL catalog overflowed at ${width}px`).toBeLessThanOrEqual(pageWidth.viewport);
+    for (const width of [320, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (route === '/products/all/catalog') {
+        await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
+      }
+      const pageWidth = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+      expect(pageWidth.document, `RTL ${route} overflowed at ${width}px`).toBeLessThanOrEqual(pageWidth.viewport);
+    }
   }
 });
