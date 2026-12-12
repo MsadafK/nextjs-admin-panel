@@ -360,6 +360,8 @@ test('invoice modal contains keyboard focus and returns focus to its trigger', a
   await expect(invoiceTrigger).toBeVisible();
   await invoiceTrigger.click();
   const dialog = page.getByRole('dialog', { name: 'Invoice ORD-1001' });
+  const lineItemsTable = dialog.getByRole('table', { name: 'Invoice line items' });
+  await expect(lineItemsTable.getByRole('columnheader')).toHaveCount(4);
   const closeButton = dialog.getByRole('button', { name: 'Close' });
   const inclusiveTaxButton = dialog.getByRole('button', { name: 'Inclusive 18% GST' });
   const printButton = dialog.getByRole('button', { name: 'Download / Print Invoice' });
@@ -389,6 +391,8 @@ test('delete order confirmation is keyboard accessible and restores focus on can
 
   const deleteTrigger = page.getByRole('button', { name: 'Delete order ORD-2001' });
   await expect(deleteTrigger).toBeVisible();
+  const ordersTable = page.getByRole('table', { name: 'Sales orders ledger' });
+  await expect(ordersTable.getByRole('columnheader')).toHaveCount(7);
   await deleteTrigger.click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete order?' });
   const cancelButton = dialog.getByRole('button', { name: 'Cancel' });
