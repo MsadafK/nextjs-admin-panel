@@ -220,6 +220,9 @@ test('directory and catalog filter controls have explicit accessible names', asy
   await expect(page.getByRole('combobox', { name: 'Filter products by category' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Filter products by stock level' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Sort products' })).toBeVisible();
+  const productTable = page.getByRole('table', { name: 'Product inventory' });
+  await expect(productTable).toBeVisible();
+  await expect(productTable.getByRole('columnheader')).toHaveCount(7);
 
   await page.goto('/products/inventory/stock');
   await expect(page.getByRole('textbox', { name: 'Search inventory' })).toBeVisible();
