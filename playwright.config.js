@@ -5,7 +5,7 @@ const port = new URL(baseURL).port || '3000';
 const browserChannel = process.env.PLAYWRIGHT_CHANNEL;
 const serverCommand = port === '3000'
   ? `npm run dev -- --port ${port}`
-  : `cross-env NEXT_DIST_DIR=.next-playwright npm run dev -- --port ${port}`;
+  : `cross-env NEXT_DIST_DIR=.next-playwright-${port} npm run dev -- --port ${port}`;
 
 export default defineConfig({
   testDir: './tests/e2e',

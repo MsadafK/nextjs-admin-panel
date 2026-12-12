@@ -210,6 +210,11 @@ test('directory and catalog filter controls have explicit accessible names', asy
   });
   await signInAsDemo(page, 'John Doe');
 
+  await page.goto('/users/all/list');
+  const userTable = page.getByRole('table', { name: 'Workspace user directory' });
+  await expect(userTable).toBeVisible();
+  await expect(userTable.getByRole('columnheader')).toHaveCount(6);
+
   await page.goto('/products/all/catalog');
   await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Filter products by category' })).toBeVisible();
