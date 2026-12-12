@@ -213,6 +213,35 @@ test('shared navigation controls expose labeled search and dismiss popovers acce
   await expect(languageTrigger).toBeFocused();
 });
 
+test('sidebar section labels maintain readable contrast in light and dark themes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+
+  const sectionHeading = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('heading', { name: 'OVERVIEW' });
+  const getContrastRatio = () => sectionHeading.evaluate((element) => {
+    const channels = (color) => color.match(/[\d.]+/g).map(Number);
+    const foreground = channels(window.getComputedStyle(element).color);
+    const background = channels(window.getComputedStyle(element.closest('aside')).backgroundColor);
+    const alpha = foreground[3] ?? 1;
+    const composite = foreground.slice(0, 3).map((channel, index) => channel * alpha + background[index] * (1 - alpha));
+    const luminance = (rgb) => {
+      const linear = rgb.map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    };
+    const values = [luminance(composite), luminance(background)];
+    return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+  });
+
+  await expect.poll(getContrastRatio).toBeGreaterThanOrEqual(4.5);
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+  await expect.poll(getContrastRatio).toBeGreaterThanOrEqual(4.5);
+});
+
 test('directory and catalog filter controls have explicit accessible names', async ({ page }) => {
   await mockWorkspaceApi(page, {
     products: [{ id: 'product-demo-1', name: 'Demo Widget', sku: 'DEMO-001', price: 25, stock_quantity: 6, category_id: null, status: 'active', description: '' }],

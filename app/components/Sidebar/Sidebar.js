@@ -155,7 +155,7 @@ export default function Sidebar({
         {NAV_SECTIONS.map((section) => {
           const sectionItems = section.items.map((label) => menuItems.find((item) => item.label === label)).filter(Boolean);
           return <section key={section.title} className="mt-2">
-            {!isCollapsed && !isMobile && <h2 className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">{translate(section.title.toLowerCase())}</h2>}
+            {!isCollapsed && !isMobile && <h2 className="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{translate(section.title.toLowerCase())}</h2>}
             {sectionItems.map((item) => {
               const Icon = item.icon;
               const key = item.href || item.label;
