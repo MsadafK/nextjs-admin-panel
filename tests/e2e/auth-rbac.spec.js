@@ -233,6 +233,23 @@ test('directory and catalog filter controls have explicit accessible names', asy
   await expect(page.getByRole('combobox', { name: 'Filter activity by type' }).first()).toBeVisible();
 });
 
+test('calendar filters and recurring event controls expose accessible names', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+
+  await page.goto('/calendar/events/upcoming');
+  await expect(page.getByRole('textbox', { name: 'Search calendar events' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter calendar events by type' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter calendar events by time' })).toBeVisible();
+
+  await page.goto('/calendar/add');
+  const eventTitle = page.getByRole('textbox', { name: 'Event Title *' });
+  await expect(eventTitle).toHaveCount(1);
+  await expect(eventTitle).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Repeat this event' }).check();
+  await expect(page.getByRole('combobox', { name: 'Repeat frequency' })).toBeVisible();
+});
+
 test('category forms associate labels, validation, and modal names accessibly', async ({ page }) => {
   const api = await mockWorkspaceApi(page);
   await signInAsDemo(page, 'John Doe');
