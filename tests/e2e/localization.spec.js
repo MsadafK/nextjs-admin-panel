@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signInAsDemo } from './helpers/mockSupabase';
+import { mockWorkspaceApi, signInAsDemo } from './helpers/mockSupabase';
 
 test('language picker persists Hindi and Arabic and synchronizes page direction', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 840 });
@@ -30,4 +30,24 @@ test('language picker persists Hindi and Arabic and synchronizes page direction'
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('adminpro_locale'))).toBe('hi');
+});
+
+test('RTL product catalog stays within narrow and desktop viewports', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspaceApi(page, {
+    products: [{ id: 'rtl-product', name: 'RTL Catalog Item', sku: 'RTL-001', price: 25, stock_quantity: 6, min_stock_level: 2, category_id: null, status: 'active', description: '' }],
+  });
+  await signInAsDemo(page, 'John Doe');
+
+  await page.getByRole('button', { name: 'Change language' }).click();
+  await page.getByRole('dialog', { name: 'Workspace Language & Region' }).getByRole('button', { name: /العربية/ }).click();
+  await page.goto('/products/all/catalog');
+
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
+    const pageWidth = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+    expect(pageWidth.document, `RTL catalog overflowed at ${width}px`).toBeLessThanOrEqual(pageWidth.viewport);
+  }
 });
