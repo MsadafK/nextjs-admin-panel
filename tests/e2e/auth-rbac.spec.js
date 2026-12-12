@@ -237,6 +237,12 @@ test('calendar filters and recurring event controls expose accessible names', as
   await mockWorkspaceApi(page);
   await signInAsDemo(page, 'John Doe');
 
+  await page.goto('/calendar');
+  const calendarDay = page.getByRole('button', { name: /, no events/ }).first();
+  await expect(calendarDay).toHaveAttribute('aria-label', /\w+, \d{1,2} \w+ \d{4}, no events/);
+  await calendarDay.click();
+  await expect(calendarDay).toHaveAttribute('aria-pressed', 'true');
+
   await page.goto('/calendar/events/upcoming');
   await expect(page.getByRole('textbox', { name: 'Search calendar events' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Filter calendar events by type' })).toBeVisible();
