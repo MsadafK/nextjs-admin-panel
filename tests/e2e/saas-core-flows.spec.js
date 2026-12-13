@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { mockWorkspaceApi } from './helpers/mockSupabase';
 
 async function signInAsDemo(page, displayName) {
   await page.goto('/login');
@@ -70,12 +71,17 @@ test('Journey 4 — Orders ledger, Kanban stages, and invoice preview', async ({
 });
 
 test('Journey 5 — Bulk Import sample rows pass pre-import validation', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await signInAsDemo(page, 'John Doe');
   await page.goto('/reports/import/data');
   await page.getByRole('button', { name: 'Load Instant Sample Batch (Demo)' }).click();
 
   await expect(page.getByRole('heading', { name: 'Pre-Import Validation' })).toBeVisible();
-  await expect(page.getByText(/5 parsed rows/)).toBeVisible();
+  const summary = page.getByRole('status').filter({ hasText: '5 parsed rows' });
+  await expect(summary).toBeVisible();
+  const previewTable = page.getByRole('table', { name: 'Pre-import validation rows' });
+  await expect(previewTable).toBeVisible();
+  await expect(previewTable.getByRole('columnheader').first()).toHaveText('Row');
   await expect(page.getByText('READY').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import 5 Valid Rows to Supabase' })).toBeEnabled();
 });
