@@ -131,6 +131,7 @@ export default function InviteUsersPage() {
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <input
                     type="email"
+                    aria-label={`Email address for invitation ${idx + 1}`}
                     required
                     value={row.email}
                     onChange={(e) => handleEmailChange(idx, 'email', e.target.value)}
@@ -139,6 +140,7 @@ export default function InviteUsersPage() {
                   />
                 </div>
                 <select
+                  aria-label={`Department for invitation ${idx + 1}`}
                   value={row.department}
                   onChange={(e) => handleEmailChange(idx, 'department', e.target.value)}
                   className="input w-full"
@@ -165,8 +167,9 @@ export default function InviteUsersPage() {
           {!isAdmin && <p className="text-xs text-muted-foreground">Invitations created from this account receive the User role. Role assignment requires Admin privileges.</p>}
 
           <div className="space-y-1.5">
-            <label className="label block">Custom Invitation Message (Optional)</label>
+            <label htmlFor="custom-invitation-message" className="label block">Custom Invitation Message (Optional)</label>
             <textarea
+              id="custom-invitation-message"
               rows={3}
               value={customMessage}
               onChange={(e) => setCustomMessage(e.target.value)}
@@ -196,6 +199,7 @@ export default function InviteUsersPage() {
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Quick invite link"
                 readOnly
                 value="adminpro.app/invite/workspace"
                 className="input text-xs font-mono flex-1 bg-muted"
