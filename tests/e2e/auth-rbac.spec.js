@@ -413,6 +413,25 @@ test('invoice modal contains keyboard focus and returns focus to its trigger', a
   await expect(invoiceTrigger).toBeFocused();
 });
 
+test('workspace customizer dialog traps focus, closes with Escape, and restores focus', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+
+  const trigger = page.getByRole('button', { name: 'Workspace Customizer' });
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Workspace Customizer' });
+  const closeButton = dialog.getByRole('button', { name: 'Close customizer' });
+  const doneButton = dialog.getByRole('button', { name: 'Done' });
+
+  await expect(dialog).toBeVisible();
+  await expect(closeButton).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(doneButton).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
 test('delete order confirmation is keyboard accessible and restores focus on cancel', async ({ page }) => {
   await mockWorkspaceApi(page);
   await page.route('**/rest/v1/orders**', (route) => route.fulfill({
