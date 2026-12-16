@@ -1,7 +1,7 @@
 // app/products/categories/manage/page.js
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search, Edit, Lock, Trash2, RefreshCw, X, Check } from 'lucide-react';
 import { useProducts } from '@/hooks/useProducts';
 import { useAuth } from '@/app/contexts/AuthContext';
@@ -31,6 +31,21 @@ export default function ManageCategoriesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const categoryDialogRef = useRef(null);
+  const categoryNameRef = useRef(null);
+  const categoryTriggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!modalMode) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = requestAnimationFrame(() => categoryNameRef.current?.focus());
+    return () => {
+      cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+      if (categoryTriggerRef.current?.isConnected) requestAnimationFrame(() => categoryTriggerRef.current?.focus());
+    };
+  }, [modalMode]);
 
   const filteredCategories = (categoriesWithStats || []).filter(
     (cat) =>
@@ -46,13 +61,40 @@ export default function ManageCategoriesPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const handleOpenModal = (cat, mode) => {
+  const handleOpenModal = (cat, mode, event) => {
+    categoryTriggerRef.current = event?.currentTarget || document.activeElement;
     if (mode === 'edit') {
       setCurrentCategory({ ...cat });
     } else {
       setCurrentCategory({ name: '', description: '', status: 'active' });
     }
     setModalMode(mode);
+  };
+
+  const closeCategoryModal = () => {
+    if (submitting) return;
+    setModalMode(null);
+    setCurrentCategory(null);
+  };
+
+  const handleCategoryDialogKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeCategoryModal();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = [...(categoryDialogRef.current?.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])') || [])];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   };
 
   const handleSaveCategory = async (e) => {
@@ -93,7 +135,7 @@ export default function ManageCategoriesPage() {
 
   return (
     <div className="page-container mx-auto max-w-7xl space-y-6">
-      <ProductPageHeader title="Category Management" description="Organize live categories and see the products, stock, and valuation linked to each." loading={loading} onRefresh={refreshData} products={products} onExport={exportCategories} primaryLabel="Add Category" onPrimary={() => handleOpenModal(null, 'add')}/>
+      <ProductPageHeader title="Category Management" description="Organize live categories and see the products, stock, and valuation linked to each." loading={loading} onRefresh={refreshData} products={products} onExport={exportCategories} primaryLabel="Add Category" onPrimary={(event) => handleOpenModal(null, 'add', event)}/>
       <ProductKpiSummary products={products} categories={dbCategories} loading={loading}/>
 
       {error && (
@@ -187,7 +229,7 @@ export default function ManageCategoriesPage() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           disabled={!isManager}
-                          onClick={() => handleOpenModal(cat, 'edit')}
+                          onClick={(event) => handleOpenModal(cat, 'edit', event)}
                           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                           title="Edit"
                         >
@@ -212,13 +254,13 @@ export default function ManageCategoriesPage() {
       </div>
 
       {modalMode && currentCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="category-modal-title" className="card w-full max-w-md p-6 shadow-modal space-y-4 border border-border bg-background">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeCategoryModal(); }}>
+          <div ref={categoryDialogRef} role="dialog" aria-modal="true" aria-labelledby="category-modal-title" onKeyDown={handleCategoryDialogKeyDown} className="card w-full max-w-md p-6 shadow-modal space-y-4 border border-border bg-background">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h2 id="category-modal-title" className="text-lg font-semibold text-foreground">
                 {modalMode === 'add' ? 'Create New Category' : 'Edit Category'}
               </h2>
-              <button type="button" aria-label="Close category form" onClick={() => setModalMode(null)} className="btn btn-ghost h-8 w-8 p-0">
+              <button type="button" disabled={submitting} aria-label="Close category form" onClick={closeCategoryModal} className="btn btn-ghost h-8 w-8 p-0 disabled:cursor-not-allowed disabled:opacity-50">
                 <X size={16} />
               </button>
             </div>
@@ -230,7 +272,7 @@ export default function ManageCategoriesPage() {
                 </label>
                 <input
                   id="manage-category-name"
-                  autoFocus
+                  ref={categoryNameRef}
                   type="text"
                   required
                   value={currentCategory.name}
@@ -275,8 +317,9 @@ export default function ManageCategoriesPage() {
               <div className="flex justify-end gap-2 pt-3 border-t border-border">
                 <button
                   type="button"
-                  onClick={() => setModalMode(null)}
-                  className="btn btn-outline"
+                  disabled={submitting}
+                  onClick={closeCategoryModal}
+                  className="btn btn-outline disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Cancel
                 </button>

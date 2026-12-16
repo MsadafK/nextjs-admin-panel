@@ -317,13 +317,21 @@ test('category forms associate labels, validation, and modal names accessibly', 
   expect(api.writes.some((write) => write.table === 'categories')).toBeFalsy();
 
   await page.goto('/products/categories/manage');
-  await page.getByRole('button', { name: 'Add Category' }).click();
+  const openCategoryButton = page.getByRole('button', { name: 'Add Category' });
+  await openCategoryButton.click();
   const dialog = page.getByRole('dialog', { name: 'Create New Category' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'Category Name *' })).toBeFocused();
   await expect(dialog.getByRole('textbox', { name: 'Description (Optional)' })).toBeVisible();
   await expect(dialog.getByRole('combobox', { name: 'Status' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Close category form' })).toBeVisible();
+  const closeCategoryButton = dialog.getByRole('button', { name: 'Close category form' });
+  await expect(closeCategoryButton).toBeVisible();
+  await closeCategoryButton.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(dialog.getByRole('button', { name: 'Save Category' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(openCategoryButton).toBeFocused();
 });
 
 test('stock alert restock dialog labels its input and restores keyboard focus on close', async ({ page }) => {
