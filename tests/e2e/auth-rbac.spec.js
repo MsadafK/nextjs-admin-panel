@@ -314,6 +314,7 @@ test('category forms associate labels, validation, and modal names accessibly', 
   await expect(categoryName).toHaveAttribute('aria-invalid', 'true');
   const nameErrorId = await categoryName.getAttribute('aria-describedby');
   await expect(page.locator(`#${nameErrorId}`)).toHaveText('Category name is required.');
+  await expect(page.locator(`#${nameErrorId}`)).toHaveAttribute('role', 'alert');
   expect(api.writes.some((write) => write.table === 'categories')).toBeFalsy();
 
   await page.goto('/products/categories/manage');

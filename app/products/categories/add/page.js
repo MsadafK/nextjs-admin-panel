@@ -154,7 +154,7 @@ export default function AddCategoryPage() {
                 className="input pl-9 w-full"
               />
             </div>
-            {nameError && <p id="category-name-error" className="text-xs text-foreground">{nameError}</p>}
+            {nameError && <p id="category-name-error" role="alert" className="text-xs text-foreground">{nameError}</p>}
           </div>
 
           <div className="space-y-1.5">
