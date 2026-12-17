@@ -46,7 +46,7 @@ export default function InventoryReportsPage() {
       </>
 
       {error && (
-        <div className="card p-4 border-foreground bg-muted text-foreground text-sm">
+        <div role="alert" className="card p-4 border border-border bg-muted text-foreground text-sm">
           <strong>Database Error:</strong> {error}
         </div>
       )}
