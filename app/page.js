@@ -40,9 +40,9 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div className="card p-4 mb-6 border-destructive/40 bg-destructive/10 text-destructive text-sm flex items-center justify-between">
+        <div role="alert" className="card mb-6 flex items-center justify-between gap-3 border border-border bg-muted p-4 text-sm text-foreground">
           <span><strong>Database Error:</strong> {error}</span>
-          <button onClick={refreshDashboard} className="btn btn-outline h-8 text-xs">Retry</button>
+          <button type="button" onClick={refreshDashboard} className="btn btn-outline h-8 shrink-0 text-xs">Retry</button>
         </div>
       )}
 

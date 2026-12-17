@@ -43,6 +43,9 @@ export const dashboardService = {
         .limit(5),
     ]);
 
+    const failedResult = [usersRes, productsRes, ordersRes, logsRes].find((result) => result.error);
+    if (failedResult) throw failedResult.error;
+
     const users = usersRes.data || [];
     const products = productsRes.data || [];
     const orders = ordersRes.data || [];

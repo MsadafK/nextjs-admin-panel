@@ -179,6 +179,27 @@ test('user activity read failures are announced and recover through retry', asyn
   await expect(alert).toHaveCount(0);
 });
 
+test('dashboard data failures are announced and recover through retry', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+
+  let failOrdersRead = true;
+  await page.route('**/rest/v1/orders**', async (route) => {
+    if (failOrdersRead) {
+      failOrdersRead = false;
+      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Mocked dashboard order read failure' }) });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto('/');
+
+  const alert = page.getByRole('alert').filter({ hasText: 'Mocked dashboard order read failure' });
+  await expect(alert).toBeVisible();
+  await alert.getByRole('button', { name: 'Retry' }).click();
+  await expect(alert).toHaveCount(0);
+});
+
 test('read-only user and manager product permissions match the role policy', async ({ page }) => {
   const api = await mockWorkspaceApi(page, {
     products: [{ id: 'product-demo-1', name: 'Demo Widget', sku: 'DEMO-001', price: 25, stock_quantity: 6, category_id: null, status: 'active', description: '' }],
