@@ -120,9 +120,9 @@ export default function UserActivityPage() {
       <UserKpiSummary users={directoryUsers} loading={usersLoading}/>
 
       {error && (
-        <div className="card p-4 border-destructive/40 bg-destructive/10 text-destructive text-sm flex items-center justify-between">
+        <div role="alert" className="card flex items-center justify-between gap-3 border border-border bg-muted p-4 text-sm text-foreground">
           <span><strong>Database Error:</strong> {error}</span>
-          <button onClick={fetchActivity} className="btn btn-outline h-8 text-xs">Retry</button>
+          <button type="button" onClick={fetchActivity} className="btn btn-outline h-8 shrink-0 text-xs">Retry</button>
         </div>
       )}
 

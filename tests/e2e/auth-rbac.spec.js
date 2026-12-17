@@ -165,6 +165,20 @@ test('directory write failures are shown to the manager with a recovery path', a
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
 });
 
+test('user activity read failures are announced and recover through retry', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  api.failNextAuditLogRead = true;
+  await page.goto('/users/all/activity');
+
+  const alert = page.getByRole('alert').filter({ hasText: 'Mocked audit log read failure' });
+  await expect(alert).toBeVisible();
+  const retry = alert.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(alert).toHaveCount(0);
+});
+
 test('read-only user and manager product permissions match the role policy', async ({ page }) => {
   const api = await mockWorkspaceApi(page, {
     products: [{ id: 'product-demo-1', name: 'Demo Widget', sku: 'DEMO-001', price: 25, stock_quantity: 6, category_id: null, status: 'active', description: '' }],

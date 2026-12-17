@@ -125,6 +125,9 @@ export const userService = {
       supabase.from('products').select('*').order('created_at', { ascending: false }).limit(10),
     ]);
 
+    const failedResult = [logsRes, usersRes, ordersRes, productsRes].find((result) => result.error);
+    if (failedResult) throw failedResult.error;
+
     const auditLogs = logsRes.data || [];
     const users = usersRes.data || [];
     const orders = ordersRes.data || [];

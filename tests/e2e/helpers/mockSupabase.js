@@ -21,6 +21,7 @@ export async function mockWorkspaceApi(page, {
   categories = [],
   notifications = [],
   failNextUserCreate = false,
+  failNextAuditLogRead = false,
   failNextNotificationUpdate = false,
   failNextNotificationDelete = false,
 } = {}) {
@@ -31,6 +32,7 @@ export async function mockWorkspaceApi(page, {
     notifications: notifications.map((notification) => ({ ...notification })),
     writes: [],
     failNextUserCreate,
+    failNextAuditLogRead,
     failNextNotificationUpdate,
     failNextNotificationDelete,
   };
@@ -137,7 +139,13 @@ export async function mockWorkspaceApi(page, {
     }
 
     if (table === 'categories' && method === 'GET') return fulfillJson(route, 200, state.categories);
-    if (table === 'audit_logs') return fulfillJson(route, method === 'GET' ? 200 : 201, []);
+    if (table === 'audit_logs') {
+      if (method === 'GET' && state.failNextAuditLogRead) {
+        state.failNextAuditLogRead = false;
+        return fulfillJson(route, 500, { message: 'Mocked audit log read failure' });
+      }
+      return fulfillJson(route, method === 'GET' ? 200 : 201, []);
+    }
     return fulfillJson(route, 200, []);
   });
 
