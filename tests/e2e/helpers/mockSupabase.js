@@ -21,6 +21,7 @@ export async function mockWorkspaceApi(page, {
   categories = [],
   notifications = [],
   failNextUserCreate = false,
+  failNextProductCreate = false,
   failNextAuditLogRead = false,
   failNextNotificationUpdate = false,
   failNextNotificationDelete = false,
@@ -32,6 +33,7 @@ export async function mockWorkspaceApi(page, {
     notifications: notifications.map((notification) => ({ ...notification })),
     writes: [],
     failNextUserCreate,
+    failNextProductCreate,
     failNextAuditLogRead,
     failNextNotificationUpdate,
     failNextNotificationDelete,
@@ -84,6 +86,16 @@ export async function mockWorkspaceApi(page, {
 
     if (table === 'products') {
       if (method === 'GET') return fulfillJson(route, 200, state.products);
+      if (method === 'POST') {
+        if (state.failNextProductCreate) {
+          state.failNextProductCreate = false;
+          return fulfillJson(route, 500, { message: 'Mocked catalog write failure' });
+        }
+        const payload = Array.isArray(body) ? body[0] : body;
+        const created = { id: `product-${state.products.length + 1}`, created_at: '2026-01-15T10:00:00.000Z', ...payload };
+        state.products.unshift(created);
+        return fulfillJson(route, 201, created);
+      }
       if (method === 'PATCH') {
         const id = parseFilter(url.searchParams.get('id'), 'eq');
         const index = state.products.findIndex((product) => String(product.id) === id);

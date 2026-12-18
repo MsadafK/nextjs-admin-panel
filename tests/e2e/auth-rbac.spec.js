@@ -165,6 +165,22 @@ test('directory write failures are shown to the manager with a recovery path', a
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
 });
 
+test('product create failures are announced as errors, not success status', async ({ page }) => {
+  const api = await mockWorkspaceApi(page, { failNextProductCreate: true });
+  await signInAsDemo(page, 'Sarah Smith');
+  await page.goto('/products/add');
+  await page.getByLabel('Product Name').fill('Failure Fixture Product');
+  await page.getByLabel('SKU').fill('FAIL-001');
+  await page.getByLabel('Price (₹)').fill('25.00');
+  await page.getByRole('button', { name: 'Save Product' }).click();
+
+  const errorAlert = page.getByRole('alert').filter({ hasText: 'Mocked catalog write failure' });
+  await expect(errorAlert).toBeVisible();
+  await expect(page.locator('p[role="status"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save Product' })).toBeEnabled();
+  expect(api.products).toHaveLength(0);
+});
+
 test('user activity read failures are announced and recover through retry', async ({ page }) => {
   const api = await mockWorkspaceApi(page);
   await signInAsDemo(page, 'John Doe');

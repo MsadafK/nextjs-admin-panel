@@ -16,21 +16,23 @@ export default function AddProductPage() {
   const { products, dbCategories, loading, error, refreshData, addProduct } = useProducts();
   const [form, setForm] = useState({ name: '', sku: '', category_id: '', price: '', stock: '0', description: '', status: 'active' });
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const category = dbCategories.find((item) => item.id === (form.category_id || dbCategories[0]?.id));
   const initial = form.name.trim().split(/\s+/).map((word) => word[0]).join('').slice(0, 2).toUpperCase() || 'P';
   const handleSubmit = async (event) => {
-    event.preventDefault(); if (!isManager) return; setSaving(true); setMessage('');
-    try { await addProduct({ ...form, category_id: form.category_id || dbCategories[0]?.id || '', price: Number(form.price), stock: Number(form.stock) }); setMessage('Product saved.'); window.setTimeout(() => router.push('/products/all/catalog'), 700); }
-    catch (saveError) { setMessage(saveError.message || 'Unable to create product.'); }
+    event.preventDefault(); if (!isManager) return; setSaving(true); setSaveError(''); setSuccessMessage('');
+    try { await addProduct({ ...form, category_id: form.category_id || dbCategories[0]?.id || '', price: Number(form.price), stock: Number(form.stock) }); setSuccessMessage('Product saved.'); window.setTimeout(() => router.push('/products/all/catalog'), 700); }
+    catch (submitError) { setSaveError(submitError.message || 'Unable to create product.'); }
     finally { setSaving(false); }
   };
 
   return <div className="page-container mx-auto max-w-7xl space-y-6">
     <ProductPageHeader title="Add New Product" description="Create a product record in the live public.products catalog." loading={loading} onRefresh={refreshData} products={products} primaryLabel="Back to Catalog" primaryHref="/products/all/catalog" primaryRequiresManager={false}/>
     <ProductKpiSummary products={products} categories={dbCategories} loading={loading}/>
-    {(error || message) && <p role={error || message.includes('Unable') ? 'alert' : 'status'} className="rounded-lg border border-border bg-muted p-3 text-sm text-foreground">{message || error}</p>}
+    {(error || saveError) && <p role="alert" className="rounded-lg border border-border bg-muted p-3 text-sm text-foreground">{saveError || error}</p>}
+    {successMessage && <p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm text-foreground">{successMessage}</p>}
     <form onSubmit={handleSubmit} className="grid grid-cols-1 items-start gap-5 xl:grid-cols-3">
       <section className="rounded-xl border border-border bg-background p-5 sm:p-6 xl:col-span-2"><div className="mb-5 flex items-center gap-3 border-b border-border pb-4"><span className="flex h-9 w-9 items-center justify-center rounded-md border border-border bg-muted text-foreground"><Package size={17}/></span><div><h2 className="text-sm font-semibold text-foreground">Product Details</h2><p className="mt-1 text-xs text-muted-foreground">Set the product identity, price, inventory, and category.</p></div></div><div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <label className="space-y-1.5 text-xs font-medium text-foreground">Product Name<input required value={form.name} onChange={update('name')} placeholder="Product name" className={inputClass}/></label>
