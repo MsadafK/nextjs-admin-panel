@@ -622,3 +622,23 @@ test('bulk user import keeps only uncreated rows ready after a partial failure',
   expect(api.users.filter((user) => /^(first|second|third)\.member@example\.test$/.test(user.email))).toHaveLength(3);
   expect(api.writes.filter((write) => write.table === 'users' && write.method === 'POST')).toHaveLength(4);
 });
+
+test('bulk user import keeps skipped-row warnings visible after valid rows save', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/users/add/bulk');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'mixed-validity-users.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email,Department,Role,Status\nReady Member,ready.member@example.test,Sales,user,active\nMissing Email,not-an-email,Sales,user,active\n'),
+  });
+
+  const warning = page.getByRole('status').filter({ hasText: '1 row(s) were skipped because their email address is missing or invalid.' });
+  await expect(warning).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+
+  await expect(page.getByRole('status').filter({ hasText: 'Successfully imported 1 user into Supabase.' })).toBeVisible();
+  await expect(warning).toBeVisible();
+  expect(api.users.filter((user) => user.email === 'ready.member@example.test')).toHaveLength(1);
+  expect(api.users.some((user) => user.email === 'not-an-email')).toBe(false);
+});

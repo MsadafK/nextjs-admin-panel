@@ -27,6 +27,7 @@ export default function BulkImportUsersPage() {
   const [importing, setImporting] = useState(false);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
+  const [validationWarning, setValidationWarning] = useState(null);
 
   const handleDownloadTemplate = () => {
     const csv = 'Name,Email,Department,Role,Status\n,,,,\n';
@@ -43,6 +44,7 @@ export default function BulkImportUsersPage() {
     if (!file) return;
     setError(null);
     setMessage(null);
+    setValidationWarning(null);
     setParsedUsers([]);
 
     if (file.size > 10 * 1024 * 1024) {
@@ -105,7 +107,7 @@ export default function BulkImportUsersPage() {
       if (validRows.length === 0) {
         setError('No valid user rows were found. Check that the CSV contains correctly formatted email addresses.');
       } else if (skippedCount > 0) {
-        setError(`${skippedCount} row(s) were skipped because their email address is missing or invalid.`);
+        setValidationWarning(`${skippedCount} row(s) were skipped because their email address is missing or invalid. Valid rows are ready to import.`);
       }
     };
     reader.onerror = () => setError('The selected file could not be read. Choose the CSV again or save a fresh copy.');
@@ -154,6 +156,13 @@ export default function BulkImportUsersPage() {
         <div role="alert" className="card p-4 border border-foreground bg-muted text-foreground text-sm flex items-center gap-2">
           <AlertCircle size={16} />
           <span>{error}</span>
+        </div>
+      )}
+
+      {validationWarning && (
+        <div role="status" aria-live="polite" className="card p-4 border border-border bg-muted text-foreground text-sm flex items-center gap-2">
+          <AlertCircle size={16} />
+          <span>{validationWarning}</span>
         </div>
       )}
 
