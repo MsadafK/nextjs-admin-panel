@@ -592,10 +592,33 @@ test('manager cannot assign elevated roles through invitations, bulk import, or 
   const bulkRow = page.getByRole('row').filter({ hasText: 'csv.member@example.test' });
   await expect(bulkRow).toContainText('user');
   await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
-  await expect(page.getByRole('status')).toContainText('Successfully imported 1 users');
+  await expect(page.getByRole('status')).toContainText('Successfully imported 1 user');
   expect(api.users.find((user) => user.email === 'csv.member@example.test')?.role).toBe('user');
 
   await page.goto('/settings');
   await expect(page.getByRole('combobox', { name: 'Role' })).toBeDisabled();
   await expect(page.getByRole('combobox', { name: 'Status' })).toBeDisabled();
+});
+
+test('bulk user import keeps only uncreated rows ready after a partial failure', async ({ page }) => {
+  const api = await mockWorkspaceApi(page, { failUserCreateAfter: 1 });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/users/add/bulk');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'partial-users.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email,Department,Role,Status\nFirst Member,first.member@example.test,Sales,user,active\nSecond Member,second.member@example.test,Sales,user,active\nThird Member,third.member@example.test,Sales,user,active\n'),
+  });
+
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+  const partialImportAlert = page.getByRole('alert').filter({ hasText: 'Imported 1 of 3 users. 2 remaining row(s) are ready to retry.' });
+  await expect(partialImportAlert).toBeVisible();
+  await expect(page.getByText('Ready to Import (2 Users)')).toBeVisible();
+  expect(api.users.some((user) => user.email === 'first.member@example.test')).toBe(true);
+  expect(api.users.some((user) => user.email === 'second.member@example.test')).toBe(false);
+
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+  await expect(page.getByRole('status')).toContainText('Successfully imported 2 users');
+  expect(api.users.filter((user) => /^(first|second|third)\.member@example\.test$/.test(user.email))).toHaveLength(3);
+  expect(api.writes.filter((write) => write.table === 'users' && write.method === 'POST')).toHaveLength(4);
 });

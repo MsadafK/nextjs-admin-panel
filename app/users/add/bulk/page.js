@@ -118,18 +118,28 @@ export default function BulkImportUsersPage() {
       return;
     }
     if (parsedUsers.length === 0) return;
+    const totalToImport = parsedUsers.length;
+    let importedCount = 0;
     setImporting(true);
     setError(null);
 
     try {
       for (const user of parsedUsers) {
         await userService.createUser({ ...user, role: isAdmin ? user.role : 'user' });
+        importedCount += 1;
       }
       await refreshUsers();
-      setMessage(`Successfully imported ${parsedUsers.length} users into Supabase!`);
+      setMessage(`Successfully imported ${totalToImport} ${totalToImport === 1 ? 'user' : 'users'} into Supabase.`);
       setParsedUsers([]);
     } catch (err) {
-      setError(err.message || 'Failed to import users into Supabase.');
+      if (importedCount > 0) {
+        setParsedUsers((current) => current.slice(importedCount));
+        await refreshUsers();
+      }
+      const partial = importedCount > 0
+        ? ` Imported ${importedCount} of ${totalToImport} users. ${totalToImport - importedCount} remaining row(s) are ready to retry.`
+        : '';
+      setError(`${err.message || 'Failed to import users into Supabase.'}${partial}`);
     } finally {
       setImporting(false);
     }

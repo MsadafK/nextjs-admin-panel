@@ -21,6 +21,7 @@ export async function mockWorkspaceApi(page, {
   categories = [],
   notifications = [],
   failNextUserCreate = false,
+  failUserCreateAfter = null,
   failNextProductCreate = false,
   failNextAuditLogRead = false,
   failNextNotificationUpdate = false,
@@ -33,6 +34,7 @@ export async function mockWorkspaceApi(page, {
     notifications: notifications.map((notification) => ({ ...notification })),
     writes: [],
     failNextUserCreate,
+    failUserCreateAfter,
     failNextProductCreate,
     failNextAuditLogRead,
     failNextNotificationUpdate,
@@ -63,6 +65,11 @@ export async function mockWorkspaceApi(page, {
           state.failNextUserCreate = false;
           return fulfillJson(route, 500, { message: 'Mocked directory write failure' });
         }
+        if (state.failUserCreateAfter === 0) {
+          state.failUserCreateAfter = null;
+          return fulfillJson(route, 500, { message: 'Mocked directory write failure after partial import' });
+        }
+        if (Number.isInteger(state.failUserCreateAfter) && state.failUserCreateAfter > 0) state.failUserCreateAfter -= 1;
         const payload = Array.isArray(body) ? body[0] : body;
         const created = { created_at: '2026-01-15T10:00:00.000Z', ...payload };
         state.users.unshift(created);
