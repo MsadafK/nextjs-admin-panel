@@ -18,6 +18,7 @@ import { useAuth } from '@/app/contexts/AuthContext';
 import { useUsers } from '@/hooks/useUsers';
 import UserPageHeader from '@/app/components/Users/UserPageHeader';
 import UserKpiSummary from '@/app/components/Users/UserKpiSummary';
+import { parseUserImportCsv } from '@/lib/userCsvParser';
 
 export default function BulkImportUsersPage() {
   const router = useRouter();
@@ -57,49 +58,16 @@ export default function BulkImportUsersPage() {
     reader.onload = (event) => {
       const text = event.target?.result;
       if (typeof text !== 'string') return;
-      const lines = text
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-
-      if (lines.length < 2) {
-        setError('CSV file must contain a header row and at least one user row.');
+      let rows;
+      try {
+        rows = parseUserImportCsv(text).map((row) => ({
+          ...row,
+          role: isAdmin ? row.role : 'user',
+        }));
+      } catch (parseError) {
+        setError(parseError.message || 'This CSV could not be parsed. Check its headers and quoted values.');
         return;
       }
-
-      const parseCsvLine = (line) => {
-        const values = [];
-        let value = '';
-        let inQuotes = false;
-        for (let index = 0; index < line.length; index += 1) {
-          const character = line[index];
-          if (character === '"' && line[index + 1] === '"' && inQuotes) {
-            value += '"';
-            index += 1;
-          } else if (character === '"') {
-            inQuotes = !inQuotes;
-          } else if (character === ',' && !inQuotes) {
-            values.push(value.trim());
-            value = '';
-          } else {
-            value += character;
-          }
-        }
-        values.push(value.trim());
-        return values;
-      };
-
-      const rows = lines.slice(1).map((line) => {
-        const [name, email, department, role, status] = parseCsvLine(line);
-        const normalizedRole = (role || 'user').toLowerCase();
-        return {
-          name: name || 'New User',
-          email: email || '',
-          department: department || 'General',
-          role: isAdmin && ['admin', 'manager', 'user'].includes(normalizedRole) ? normalizedRole : 'user',
-          status: (status || 'active').toLowerCase(),
-        };
-      });
 
       const validRows = rows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email));
       const skippedCount = rows.length - validRows.length;

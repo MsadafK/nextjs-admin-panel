@@ -642,3 +642,24 @@ test('bulk user import keeps skipped-row warnings visible after valid rows save'
   expect(api.users.filter((user) => user.email === 'ready.member@example.test')).toHaveLength(1);
   expect(api.users.some((user) => user.email === 'not-an-email')).toBe(false);
 });
+
+test('bulk user import maps reordered headers and preserves quoted commas and newlines', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/users/add/bulk');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'reordered-columns.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('\uFEFFStatus,Email,Name,Role,Department\r\nactive,quoted.member@example.test,"Mehta, Aarav\r\nII",user,Sales\r\n'),
+  });
+
+  const previewRow = page.getByRole('row').filter({ hasText: 'quoted.member@example.test' });
+  await expect(previewRow).toContainText('Mehta, Aarav');
+  await expect(previewRow).toContainText('II');
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+  await expect(page.getByRole('status')).toContainText('Successfully imported 1 user');
+
+  const created = api.users.find((user) => user.email === 'quoted.member@example.test');
+  expect(created?.full_name).toBe('Mehta, Aarav\r\nII');
+  expect(created?.department).toBe('Sales');
+});
