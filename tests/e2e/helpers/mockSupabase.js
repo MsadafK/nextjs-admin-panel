@@ -19,6 +19,7 @@ export async function mockWorkspaceApi(page, {
   users = demoUsers,
   products = [],
   categories = [],
+  failNextCategoryCreate = false,
   notifications = [],
   failNextUserCreate = false,
   failUserCreateAfter = null,
@@ -31,6 +32,7 @@ export async function mockWorkspaceApi(page, {
     users: users.map((user) => ({ ...user })),
     products: products.map((product) => ({ ...product })),
     categories: categories.map((category) => ({ ...category })),
+    failNextCategoryCreate,
     notifications: notifications.map((notification) => ({ ...notification })),
     writes: [],
     failNextUserCreate,
@@ -157,7 +159,19 @@ export async function mockWorkspaceApi(page, {
       }
     }
 
-    if (table === 'categories' && method === 'GET') return fulfillJson(route, 200, state.categories);
+    if (table === 'categories') {
+      if (method === 'GET') return fulfillJson(route, 200, state.categories);
+      if (method === 'POST' && state.failNextCategoryCreate) {
+        state.failNextCategoryCreate = false;
+        return fulfillJson(route, 500, { message: 'Mocked category write failure' });
+      }
+      if (method === 'POST') {
+        const payload = Array.isArray(body) ? body[0] : body;
+        const created = { id: `category-${state.categories.length + 1}`, ...payload };
+        state.categories.push(created);
+        return fulfillJson(route, 201, created);
+      }
+    }
     if (table === 'audit_logs') {
       if (method === 'GET' && state.failNextAuditLogRead) {
         state.failNextAuditLogRead = false;

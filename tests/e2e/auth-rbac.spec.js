@@ -663,3 +663,20 @@ test('bulk user import maps reordered headers and preserves quoted commas and ne
   expect(created?.full_name).toBe('Mehta, Aarav\r\nII');
   expect(created?.department).toBe('Sales');
 });
+
+test('category create failures show a toast and leave the form retryable', async ({ page }) => {
+  await mockWorkspaceApi(page, { failNextCategoryCreate: true });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/products/categories/manage');
+  await page.getByRole('button', { name: 'Add Category' }).click();
+  await page.getByLabel('Category Name *').fill('QA Category');
+  await page.getByRole('button', { name: 'Save Category' }).click();
+
+  await expect(page.getByText('Category save failed')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Create New Category' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save Category' })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Save Category' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'QA Category' })).toBeVisible();
+});
