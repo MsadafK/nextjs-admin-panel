@@ -680,3 +680,29 @@ test('category create failures show a toast and leave the form retryable', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('row').filter({ hasText: 'QA Category' })).toBeVisible();
 });
+
+test('category edit and delete failures preserve the category and allow retry', async ({ page }) => {
+  const api = await mockWorkspaceApi(page, {
+    categories: [{ id: 'category-demo', name: 'Existing Category', description: '', status: 'active' }],
+    failNextCategoryUpdate: true,
+    failNextCategoryDelete: true,
+  });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/products/categories/manage');
+  const row = page.getByRole('row').filter({ hasText: 'Existing Category' });
+  await row.getByRole('button', { name: 'Rename' }).click();
+  await page.getByLabel('Category Name *').fill('Renamed Category');
+  await page.getByRole('button', { name: 'Save Category' }).click();
+  await expect(page.getByText('Category save failed')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Edit Category' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save Category' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const renamedRow = page.getByRole('row').filter({ hasText: 'Renamed Category' });
+  await expect(renamedRow).toBeVisible();
+
+  await renamedRow.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete category' }).click();
+  await expect(page.getByText('Category deletion failed')).toBeVisible();
+  await expect(renamedRow).toBeVisible();
+  expect(api.categories.some((category) => category.name === 'Renamed Category')).toBe(true);
+});

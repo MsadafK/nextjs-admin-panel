@@ -20,6 +20,8 @@ export async function mockWorkspaceApi(page, {
   products = [],
   categories = [],
   failNextCategoryCreate = false,
+  failNextCategoryUpdate = false,
+  failNextCategoryDelete = false,
   notifications = [],
   failNextUserCreate = false,
   failUserCreateAfter = null,
@@ -33,6 +35,8 @@ export async function mockWorkspaceApi(page, {
     products: products.map((product) => ({ ...product })),
     categories: categories.map((category) => ({ ...category })),
     failNextCategoryCreate,
+    failNextCategoryUpdate,
+    failNextCategoryDelete,
     notifications: notifications.map((notification) => ({ ...notification })),
     writes: [],
     failNextUserCreate,
@@ -76,6 +80,14 @@ export async function mockWorkspaceApi(page, {
         const created = { created_at: '2026-01-15T10:00:00.000Z', ...payload };
         state.users.unshift(created);
         return fulfillJson(route, 201, created);
+      }
+      if (method === 'PATCH' && state.failNextCategoryUpdate) {
+        state.failNextCategoryUpdate = false;
+        return fulfillJson(route, 500, { message: 'Mocked category update failure' });
+      }
+      if (method === 'DELETE' && state.failNextCategoryDelete) {
+        state.failNextCategoryDelete = false;
+        return fulfillJson(route, 500, { message: 'Mocked category delete failure' });
       }
       if (method === 'PATCH') {
         const id = parseFilter(url.searchParams.get('id'), 'eq');
@@ -170,6 +182,26 @@ export async function mockWorkspaceApi(page, {
         const created = { id: `category-${state.categories.length + 1}`, ...payload };
         state.categories.push(created);
         return fulfillJson(route, 201, created);
+      }
+      if (method === 'PATCH') {
+        if (state.failNextCategoryUpdate) {
+          state.failNextCategoryUpdate = false;
+          return fulfillJson(route, 500, { message: 'Mocked category update failure' });
+        }
+        const id = parseFilter(url.searchParams.get('id'), 'eq');
+        const index = state.categories.findIndex((category) => String(category.id) === id);
+        if (index < 0) return fulfillJson(route, 404, { message: 'Category not found in mock catalog.' });
+        state.categories[index] = { ...state.categories[index], ...body };
+        return fulfillJson(route, 200, state.categories[index]);
+      }
+      if (method === 'DELETE') {
+        if (state.failNextCategoryDelete) {
+          state.failNextCategoryDelete = false;
+          return fulfillJson(route, 500, { message: 'Mocked category delete failure' });
+        }
+        const id = parseFilter(url.searchParams.get('id'), 'eq');
+        state.categories = state.categories.filter((category) => String(category.id) !== id);
+        return route.fulfill({ status: 204, body: '' });
       }
     }
     if (table === 'audit_logs') {
