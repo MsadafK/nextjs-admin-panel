@@ -38,6 +38,17 @@ test('inbox supports read and archive transitions with persisted mock state', as
   expect(api.writes.filter((write) => write.table === 'notifications' && write.method === 'PATCH')).toHaveLength(2);
 });
 
+test('sidebar unread badge refreshes after a message is marked read', async ({ page }) => {
+  await mockWorkspaceApi(page, { notifications: [messageFixture()] });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/messages/inbox');
+
+  const unreadBadge = page.getByLabel('1 unread messages');
+  await expect(unreadBadge).toBeVisible();
+  await page.getByRole('row').filter({ hasText: 'Quarterly service update' }).getByRole('button', { name: 'Read', exact: true }).click();
+  await expect(page.getByLabel('1 unread messages')).toHaveCount(0);
+});
+
 test('inbox delete removes the notification from the isolated Supabase fixture', async ({ page }) => {
   const api = await mockWorkspaceApi(page, { notifications: [messageFixture()] });
   await signInAsDemo(page, 'John Doe');
