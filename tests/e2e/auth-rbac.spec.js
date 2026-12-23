@@ -706,3 +706,12 @@ test('category edit and delete failures preserve the category and allow retry', 
   await expect(renamedRow).toBeVisible();
   expect(api.categories.some((category) => category.name === 'Renamed Category')).toBe(true);
 });
+
+test('sidebar announces unread count failures without repeating the toast on polling', async ({ page }) => {
+  await mockWorkspaceApi(page, { failNextUnreadCount: true });
+  await signInAsDemo(page, 'John Doe');
+  await expect(page.getByText('Unread count unavailable')).toBeVisible();
+  await expect(page.getByText('Mocked unread count failure')).toBeVisible();
+  await page.waitForTimeout(1200);
+  await expect(page.getByText('Unread count unavailable')).toHaveCount(1);
+});

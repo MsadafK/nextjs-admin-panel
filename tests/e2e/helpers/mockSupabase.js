@@ -29,6 +29,7 @@ export async function mockWorkspaceApi(page, {
   failNextAuditLogRead = false,
   failNextNotificationUpdate = false,
   failNextNotificationDelete = false,
+  failNextUnreadCount = false,
 } = {}) {
   const state = {
     users: users.map((user) => ({ ...user })),
@@ -45,6 +46,7 @@ export async function mockWorkspaceApi(page, {
     failNextAuditLogRead,
     failNextNotificationUpdate,
     failNextNotificationDelete,
+    failNextUnreadCount,
   };
 
   await page.route('**/rest/v1/**', async (route) => {
@@ -134,6 +136,10 @@ export async function mockWorkspaceApi(page, {
     if (table === 'notifications') {
       const id = parseFilter(url.searchParams.get('id'), 'eq');
       if (method === 'GET') {
+        if (!id && state.failNextUnreadCount) {
+          state.failNextUnreadCount = false;
+          return fulfillJson(route, 500, { message: 'Mocked unread count failure' });
+        }
         const rows = id ? state.notifications.filter((notification) => String(notification.id) === id) : state.notifications;
         if (id && request.headers().accept?.includes('vnd.pgrst.object')) {
           return rows.length ? fulfillJson(route, 200, rows[0]) : fulfillJson(route, 404, { message: 'Notification not found in mock workspace.' });
