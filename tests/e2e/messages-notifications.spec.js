@@ -79,6 +79,25 @@ test('failed read update restores the unread row and shows retryable feedback', 
   expect(api.notifications[0].is_read).toBe(false);
 });
 
+test('failed archive update keeps the reader open and leaves the message unarchived', async ({ page }) => {
+  const api = await mockWorkspaceApi(page, {
+    notifications: [messageFixture()],
+    failNextNotificationUpdate: true,
+  });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/messages/inbox');
+  await page.getByRole('button', { name: 'View message Quarterly service update' }).click();
+  const reader = page.getByRole('dialog', { name: 'Quarterly service update' });
+  await reader.getByRole('button', { name: 'Archive' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Mocked notification update failure');
+  await expect(reader).toBeVisible();
+  expect(api.notifications[0].is_archived).toBe(false);
+
+  await reader.getByRole('button', { name: 'Archive' }).click();
+  await expect(reader).toContainText('Unarchive');
+  expect(api.notifications[0].is_archived).toBe(true);
+});
+
 test('unconfirmed remote deletion explains that the message was only hidden locally', async ({ page }) => {
   const api = await mockWorkspaceApi(page, {
     notifications: [messageFixture()],
