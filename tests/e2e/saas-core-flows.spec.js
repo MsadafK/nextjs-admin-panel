@@ -9,6 +9,7 @@ async function signInAsDemo(page, displayName) {
 }
 
 test('Journey 1 — hybrid auth and one-click role switching', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await signInAsDemo(page, 'Sarah Smith');
 
   const sidebarProfile = page.getByRole('group', { name: 'Sidebar signed-in user' });
