@@ -49,6 +49,20 @@ test('sidebar unread badge refreshes after a message is marked read', async ({ p
   await expect(page.getByLabel('1 unread messages')).toHaveCount(0);
 });
 
+test('sidebar unread badge refreshes after a message is archived', async ({ page }) => {
+  await mockWorkspaceApi(page, { notifications: [messageFixture()] });
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/messages/inbox');
+  await expect(page.getByLabel('1 unread messages')).toBeVisible();
+
+  await page.getByRole('button', { name: 'View message Quarterly service update' }).click();
+  const reader = page.getByRole('dialog', { name: 'Quarterly service update' });
+  await reader.getByRole('button', { name: 'Archive' }).click();
+
+  await expect(reader).toContainText('Unarchive');
+  await expect(page.getByLabel('1 unread messages')).toHaveCount(0);
+});
+
 test('inbox delete removes the notification from the isolated Supabase fixture', async ({ page }) => {
   const api = await mockWorkspaceApi(page, { notifications: [messageFixture()] });
   await signInAsDemo(page, 'John Doe');
