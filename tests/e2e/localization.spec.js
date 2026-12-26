@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mockWorkspaceApi, signInAsDemo } from './helpers/mockSupabase';
 
 test('language picker persists Hindi and Arabic and synchronizes page direction', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await page.setViewportSize({ width: 320, height: 840 });
   await signInAsDemo(page, 'John Doe');
 

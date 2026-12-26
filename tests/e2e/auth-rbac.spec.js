@@ -245,6 +245,7 @@ test('read-only user and manager product permissions match the role policy', asy
 });
 
 test('shared navigation controls expose labeled search and dismiss popovers accessibly', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await signInAsDemo(page, 'John Doe');
 
   const quickSearch = page.getByRole('button', { name: 'Quick search' });

@@ -21,6 +21,7 @@ test('Journey 1 — hybrid auth and one-click role switching', async ({ page }) 
 });
 
 test('Journey 2 — live RBAC guards switch from User to Admin', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await signInAsDemo(page, 'Mohd Sadaf');
   await page.goto('/users/all/list');
 
@@ -37,6 +38,7 @@ test('Journey 2 — live RBAC guards switch from User to Admin', async ({ page }
 });
 
 test('Journey 3 — Ctrl+K Spotlight finds the Kanban action', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await signInAsDemo(page, 'John Doe');
   await page.keyboard.press('Control+k');
 
@@ -50,6 +52,7 @@ test('Journey 3 — Ctrl+K Spotlight finds the Kanban action', async ({ page }) 
 });
 
 test('Journey 4 — Orders ledger, Kanban stages, and invoice preview', async ({ page }) => {
+  await mockWorkspaceApi(page);
   await signInAsDemo(page, 'Sarah Smith');
   await page.goto('/reports/sales/daily');
 
