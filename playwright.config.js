@@ -11,6 +11,7 @@ const serverCommand = port === '3000'
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
+  workers: 2,
   reporter: 'list',
   timeout: 60_000,
   expect: { timeout: 10_000 },
