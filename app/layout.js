@@ -7,8 +7,19 @@ import ClientLayoutWrapper from './components/ClientLayoutWrapper';
 import './globals.css';
 
 export const metadata = {
-  title: 'NexAdmin — Admin Dashboard',
-  description: 'A modern, full-featured admin dashboard built with Next.js.',
+  title: {
+    default: 'AdminPro — Workspace Dashboard',
+    template: '%s | AdminPro',
+  },
+  description: 'AdminPro workspace console for managing users, products, orders, and operations.',
+  applicationName: 'AdminPro',
+  metadataBase: new URL('https://adminpro.app'),
+  openGraph: {
+    title: 'AdminPro — Workspace Dashboard',
+    description: 'Manage your workspace, team, catalog, and operations in one place.',
+    siteName: 'AdminPro',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({ children }) {

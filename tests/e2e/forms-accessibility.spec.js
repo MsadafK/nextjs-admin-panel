@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { mockWorkspaceApi, signInAsDemo } from './helpers/mockSupabase';
 
+test('workspace shell exposes AdminPro page metadata and branded favicon', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page).toHaveTitle('AdminPro — Workspace Dashboard');
+  const favicon = page.locator('link[rel="icon"]').first();
+  await expect(favicon).toHaveAttribute('href', /icon\.svg/);
+});
+
 async function expectVisibleControlsNamed(page, route) {
   const unnamedControls = await page.locator('input:not([type="hidden"]), select, textarea').evaluateAll((controls) => controls
     .filter((control) => control.getClientRects().length > 0)
