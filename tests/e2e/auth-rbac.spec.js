@@ -634,7 +634,7 @@ test('bulk user import keeps skipped-row warnings visible after valid rows save'
     buffer: Buffer.from('Name,Email,Department,Role,Status\nReady Member,ready.member@example.test,Sales,user,active\nMissing Email,not-an-email,Sales,user,active\n'),
   });
 
-  const warning = page.getByRole('status').filter({ hasText: '1 row(s) were skipped because their email address is missing or invalid.' });
+  const warning = page.getByRole('status').filter({ hasText: '1 row(s) were skipped because their email is missing, invalid, or duplicated.' });
   await expect(warning).toBeVisible();
   await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
 
@@ -691,6 +691,24 @@ test('bulk user import reports missing required headers before preview', async (
 
   await expect(page.getByRole('alert').filter({ hasText: 'CSV is missing required column(s): Department, Role, Status' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirm Bulk Import' })).toHaveCount(0);
+});
+
+test('bulk user import skips duplicate emails case-insensitively before saving', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/users/add/bulk');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'duplicate-users.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email,Department,Role,Status\nFirst Member,dupe@example.test,Sales,user,active\nSecond Member,DUPE@example.test,Support,user,active\nUnique Member,unique@example.test,Sales,user,active\n'),
+  });
+
+  const warning = page.getByRole('status').filter({ hasText: '1 row(s) were skipped because their email is missing, invalid, or duplicated.' });
+  await expect(warning).toBeVisible();
+  await expect(page.getByText('Ready to Import (2 Users)')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Successfully imported 2 users' })).toBeVisible();
+  expect(api.users.filter((user) => user.email.toLowerCase() === 'dupe@example.test')).toHaveLength(1);
 });
 
 test('category create failures show a toast and leave the form retryable', async ({ page }) => {

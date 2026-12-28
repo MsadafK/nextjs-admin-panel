@@ -69,13 +69,19 @@ export default function BulkImportUsersPage() {
         return;
       }
 
-      const validRows = rows.filter((row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email));
+      const seenEmails = new Set();
+      const validRows = rows.filter((row) => {
+        const normalizedEmail = row.email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || seenEmails.has(normalizedEmail)) return false;
+        seenEmails.add(normalizedEmail);
+        return true;
+      });
       const skippedCount = rows.length - validRows.length;
       setParsedUsers(validRows);
       if (validRows.length === 0) {
         setError('No valid user rows were found. Check that the CSV contains correctly formatted email addresses.');
       } else if (skippedCount > 0) {
-        setValidationWarning(`${skippedCount} row(s) were skipped because their email address is missing or invalid. Valid rows are ready to import.`);
+        setValidationWarning(`${skippedCount} row(s) were skipped because their email is missing, invalid, or duplicated. Valid rows are ready to import.`);
       }
     };
     reader.onerror = () => setError('The selected file could not be read. Choose the CSV again or save a fresh copy.');
