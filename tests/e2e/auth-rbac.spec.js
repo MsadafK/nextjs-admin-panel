@@ -679,6 +679,20 @@ test('bulk user import reports an unfinished quoted CSV value clearly', async ({
   await expect(page.getByRole('button', { name: 'Confirm Bulk Import' })).toHaveCount(0);
 });
 
+test('bulk user import reports missing required headers before preview', async ({ page }) => {
+  await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/users/add/bulk');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'missing-columns.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email\nSample User,sample@example.test\n'),
+  });
+
+  await expect(page.getByRole('alert').filter({ hasText: 'CSV is missing required column(s): Department, Role, Status' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm Bulk Import' })).toHaveCount(0);
+});
+
 test('category create failures show a toast and leave the form retryable', async ({ page }) => {
   await mockWorkspaceApi(page, { failNextCategoryCreate: true });
   await signInAsDemo(page, 'John Doe');
