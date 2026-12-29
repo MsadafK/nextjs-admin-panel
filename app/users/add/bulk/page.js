@@ -43,6 +43,8 @@ export default function BulkImportUsersPage() {
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Reset the input immediately so users can retry with the same file after fixing it.
+    e.target.value = '';
     setError(null);
     setMessage(null);
     setValidationWarning(null);

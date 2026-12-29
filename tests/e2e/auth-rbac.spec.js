@@ -677,6 +677,13 @@ test('bulk user import reports an unfinished quoted CSV value clearly', async ({
 
   await expect(page.getByRole('alert').filter({ hasText: 'unfinished quoted value' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirm Bulk Import' })).toHaveCount(0);
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'corrected-users.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email,Department,Role,Status\nCorrected User,corrected@example.test,Sales,user,active\n'),
+  });
+  await expect(page.getByText('Ready to Import (1 Users)')).toBeVisible();
 });
 
 test('bulk user import reports missing required headers before preview', async ({ page }) => {
