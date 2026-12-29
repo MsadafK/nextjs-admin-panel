@@ -69,7 +69,7 @@ export default function BulkImportUsersPage() {
         return;
       }
 
-      const seenEmails = new Set();
+      const seenEmails = new Set((users || []).map((user) => user.email?.trim().toLowerCase()).filter(Boolean));
       const validRows = rows.filter((row) => {
         const normalizedEmail = row.email.trim().toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || seenEmails.has(normalizedEmail)) return false;

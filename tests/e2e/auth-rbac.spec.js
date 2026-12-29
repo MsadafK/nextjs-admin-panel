@@ -711,6 +711,24 @@ test('bulk user import skips duplicate emails case-insensitively before saving',
   expect(api.users.filter((user) => user.email.toLowerCase() === 'dupe@example.test')).toHaveLength(1);
 });
 
+test('bulk user import skips emails that already exist in the workspace directory', async ({ page }) => {
+  const api = await mockWorkspaceApi(page);
+  await signInAsDemo(page, 'John Doe');
+  await page.goto('/users/add/bulk');
+  await expect(page.getByRole('heading', { name: 'Bulk Import Users' })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'existing-user.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Name,Email,Department,Role,Status\nDuplicate User,manager@example.com,Sales,user,active\nFresh User,fresh@example.test,Sales,user,active\n'),
+  });
+
+  await expect(page.getByRole('status').filter({ hasText: '1 row(s) were skipped because their email is missing, invalid, or duplicated.' })).toBeVisible();
+  await expect(page.getByText('Ready to Import (1 Users)')).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm Bulk Import' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Successfully imported 1 user' })).toBeVisible();
+  expect(api.users.filter((user) => user.email.toLowerCase() === 'manager@example.com')).toHaveLength(1);
+});
+
 test('category create failures show a toast and leave the form retryable', async ({ page }) => {
   await mockWorkspaceApi(page, { failNextCategoryCreate: true });
   await signInAsDemo(page, 'John Doe');
