@@ -10,6 +10,7 @@
 
 # next.js
 /.next/
+/.next-adminpro/
 /.next-playwright/
 /.next-playwright-*/
 /out/
