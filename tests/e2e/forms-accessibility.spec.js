@@ -5,7 +5,7 @@ test('workspace shell exposes AdminPro page metadata and branded favicon', async
   await page.goto('/login');
   await expect(page).toHaveTitle('AdminPro — Workspace Dashboard');
   const favicon = page.locator('link[rel="icon"]').first();
-  await expect(favicon).toHaveAttribute('href', /icon\.svg/);
+  await expect(favicon).toHaveAttribute('href', /favicon\.svg/);
 });
 
 async function expectVisibleControlsNamed(page, route) {

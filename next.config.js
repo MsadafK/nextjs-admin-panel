@@ -2,7 +2,8 @@
 const nextConfig = {
   reactStrictMode: true,
   swcMinify: true,
-  distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Keep normal dev output away from potentially stale OneDrive-managed .next entries.
+  distDir: process.env.NEXT_DIST_DIR || '.next-adminpro',
   experimental: {
     forceSwcTransforms: true,
   },

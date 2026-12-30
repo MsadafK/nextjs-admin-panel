@@ -13,6 +13,7 @@ export const metadata = {
   },
   description: 'AdminPro workspace console for managing users, products, orders, and operations.',
   applicationName: 'AdminPro',
+  icons: { icon: '/favicon.svg' },
   metadataBase: new URL('https://adminpro.app'),
   openGraph: {
     title: 'AdminPro — Workspace Dashboard',
